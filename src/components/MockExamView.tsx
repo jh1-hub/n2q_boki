@@ -655,14 +655,35 @@ export const MockExamActiveView: React.FC<{
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               {SECTION_ORDER.map((sec) => {
                 const cfg = EXAM_SECTIONS[sec];
+                let statusText = '移動 →';
+                if (sec === 'q1') {
+                  const done = q1List.filter((q) => isJournalAnswered(draft.q1Answers[q.id])).length;
+                  statusText = `${done}/${q1List.length} 入力済`;
+                } else if (sec === 'q2' && q2Unit) {
+                  const done = q2Unit.blanks.filter((b) => (draft.q2Answer.blanks[b.id] ?? '').trim() !== '').length;
+                  statusText = `${done}/${q2Unit.blanks.length} 空欄`;
+                } else if (sec === 'q3' && q3Unit) {
+                  const done = q3Unit.blanks.filter((b) => (draft.q3Answer.blanks[b.id] ?? '').trim() !== '').length;
+                  statusText = `${done}/${q3Unit.blanks.length} 空欄`;
+                } else if (sec === 'q4') {
+                  const jDone = q4jList.filter((q) => isJournalAnswered(draft.q4JournalAnswers[q.id])).length;
+                  const tDone = q4Unit
+                    ? q4Unit.blanks.filter((b) => (draft.q4TableAnswer.blanks[b.id] ?? '').trim() !== '').length
+                    : 0;
+                  const tAll = q4Unit?.blanks.length ?? 0;
+                  statusText = `仕訳${jDone}/${q4jList.length}・表${tDone}/${tAll}`;
+                } else if (sec === 'q5' && q5Unit) {
+                  const done = q5Unit.blanks.filter((b) => (draft.q5Answer.blanks[b.id] ?? '').trim() !== '').length;
+                  statusText = `${done}/${q5Unit.blanks.length} 空欄`;
+                }
                 return (
                   <button
                     key={sec}
                     type="button"
                     onClick={() => setSectionTab(sec)}
-                    className="rounded-xl border border-slate-200 p-3 text-left hover:border-violet-400 flex items-center justify-between"
+                    className="rounded-xl border border-slate-200 p-3 text-left hover:border-violet-400 flex items-center justify-between gap-2"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-semibold text-slate-900">
                         {cfg.label} {cfg.title}
                       </p>
@@ -670,7 +691,9 @@ export const MockExamActiveView: React.FC<{
                         {cfg.subject} · {cfg.maxPoints}点
                       </p>
                     </div>
-                    <span className="text-violet-700 font-semibold">移動 →</span>
+                    <span className="font-mono tabular-nums text-violet-700 font-semibold whitespace-nowrap shrink-0">
+                      {statusText}
+                    </span>
                   </button>
                 );
               })}

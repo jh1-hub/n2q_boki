@@ -851,13 +851,16 @@ export interface WeakTopicSummary {
   rate: number;
 }
 
-export function computeWeakestQ1Topic(
+export function computeWeakestJournalTopic(
   attempts: AttemptRecord[],
   minAttempts = 2
 ): WeakTopicSummary | null {
   const stats = new Map<string, { total: number; correct: number }>();
   for (const a of attempts) {
-    if (a.section !== 'q1') continue;
+    // Include commercial (q1) and industrial (q4) journal attempts; exclude q4 table units
+    const isJournalAttempt =
+      a.section === 'q1' || (a.section === 'q4' && !Array.isArray(a.wrongBlankIds));
+    if (!isJournalAttempt) continue;
     const prev = stats.get(a.topic) ?? { total: 0, correct: 0 };
     prev.total += 1;
     if (a.isCorrect) prev.correct += 1;
@@ -881,6 +884,13 @@ export function computeWeakestQ1Topic(
   if (candidates.length === 0) return null;
   candidates.sort((a, b) => a.rate - b.rate || b.wrong - a.wrong || b.total - a.total);
   return candidates[0];
+}
+
+export function computeWeakestQ1Topic(
+  attempts: AttemptRecord[],
+  minAttempts = 2
+): WeakTopicSummary | null {
+  return computeWeakestJournalTopic(attempts, minAttempts);
 }
 
 /**

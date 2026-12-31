@@ -214,10 +214,14 @@ export function buildTargetedFiveQueue(
   };
 }
 
+export const DAILY_MAX_REVIEWS = 3;
+export const DAILY_MIN_UNATTEMPTED = 2;
+
 /**
  * 今日の仕訳5題
  * - 日ごとに「商業3＋工業2」と「商業2＋工業3」を交互に出題
- * - 復習期限の問題（nextReviewAt <= now）を最優先し、次に未回答の問題、次に回答日時が古い問題を出題
+ * - 復習期限の問題（nextReviewAt <= now）は1日最大3問まで優先（あふれた復習は期限が古い順に翌日以降へ回す）
+ * - 未回答の問題があるうちは、2問以上を未回答から出題する
  * - 同じ日の5題に、同じカテゴリを2問入れない
  */
 export function buildDailyFiveJournalQueue(
@@ -256,76 +260,143 @@ export function buildDailyFiveJournalQueue(
     if (a.timestamp > prevTs) lastAttemptAt.set(a.questionId, a.timestamp);
   }
 
-  const usedIds = new Set<string>();
-  const usedCategories = new Set<string>();
-  const picked: { section: 'q1' | 'q4'; id: string }[] = [];
-
-  const pickForSubject = (subject: SubjectType, need: number) => {
+  const getPool = (subject: SubjectType, need: number) => {
     const allForSubject = JOURNAL_QUESTIONS.filter((q) => q.subject === subject);
     const eligible =
       excludeIds && excludeIds.size > 0
         ? allForSubject.filter((q) => !excludeIds.has(q.id))
         : allForSubject;
-    const pool = eligible.length >= need ? eligible : allForSubject;
+    return eligible.length >= need ? eligible : allForSubject;
+  };
 
-    const dueTier = shuffleWithRng(
-      pool.filter((q) => dueAtMap.has(q.id)),
+  const pools: Record<SubjectType, typeof JOURNAL_QUESTIONS> = {
+    商業簿記: getPool('商業簿記', quota.商業簿記),
+    工業簿記: getPool('工業簿記', quota.工業簿記),
+  };
+
+  const usedIds = new Set<string>();
+  const usedCategories = new Set<string>();
+  const picked: { section: 'q1' | 'q4'; id: string }[] = [];
+  const rem: Record<SubjectType, number> = {
+    商業簿記: quota.商業簿記,
+    工業簿記: quota.工業簿記,
+  };
+
+  // Determine how many unattempted items are available per subject (respecting quota cap)
+  const unattemptedBySubject: Record<SubjectType, typeof JOURNAL_QUESTIONS> = {
+    商業簿記: shuffleWithRng(
+      pools.商業簿記.filter((q) => !lastAttemptAt.has(q.id)),
       rng
-    ).sort((a, b) => (dueAtMap.get(a.id) ?? 0) - (dueAtMap.get(b.id) ?? 0));
-
-    const unattemptedTier = shuffleWithRng(
-      pool.filter((q) => !dueAtMap.has(q.id) && !lastAttemptAt.has(q.id)),
+    ),
+    工業簿記: shuffleWithRng(
+      pools.工業簿記.filter((q) => !lastAttemptAt.has(q.id)),
       rng
-    );
+    ),
+  };
 
-    const oldTier = pool
-      .filter(
-        (q) =>
-          !dueAtMap.has(q.id) &&
-          lastAttemptAt.has(q.id) &&
-          !answeredTodayIds.has(q.id)
-      )
+  const totalUnattemptedUsable =
+    Math.min(quota.商業簿記, unattemptedBySubject.商業簿記.length) +
+    Math.min(quota.工業簿記, unattemptedBySubject.工業簿記.length);
+  const targetMinUnattempted = Math.min(DAILY_MIN_UNATTEMPTED, totalUnattemptedUsable);
+  const maxReviewsToday = Math.max(0, 5 - Math.max(targetMinUnattempted, 5 - DAILY_MAX_REVIEWS));
+  // Above reduces cleanly to:
+  // - >=2 unattempted usable -> max 3 reviews (reserves >=2 for unattempted)
+  // - 1 unattempted usable -> max 3 reviews (still capped at 3 reviews, 1 unattempted + 1 old)
+  // - 0 unattempted usable -> max 3 reviews (user rule: 復習は最大3問)
+
+  // Phase 1: Pick unattempted items FIRST if needed to guarantee at least targetMinUnattempted
+  // while preferring categories that won't starve due items. Even better:
+  // Pick due items oldest-first up to maxReviewsToday while keeping enough room in rem[]
+  // so targetMinUnattempted can still be fulfilled by remaining unattempted items.
+  const canStillSatisfyUnattempted = (
+    subjToConsume: SubjectType,
+    catToConsume: string,
+    alreadyUnattempted: number
+  ): boolean => {
+    const needUn = targetMinUnattempted - alreadyUnattempted;
+    if (needUn <= 0) return true;
+    const remComm = rem.商業簿記 - (subjToConsume === '商業簿記' ? 1 : 0);
+    const remInd = rem.工業簿記 - (subjToConsume === '工業簿記' ? 1 : 0);
+    const commCats = new Set(
+      unattemptedBySubject.商業簿記
+        .filter((q) => !usedIds.has(q.id) && !usedCategories.has(q.category) && q.category !== catToConsume)
+        .map((q) => q.category)
+    ).size;
+    const indCats = new Set(
+      unattemptedBySubject.工業簿記
+        .filter((q) => !usedIds.has(q.id) && !usedCategories.has(q.category) && q.category !== catToConsume)
+        .map((q) => q.category)
+    ).size;
+    return Math.min(remComm, commCats) + Math.min(remInd, indCats) >= needUn;
+  };
+
+  // Collect all due items across both subjects sorted by oldest nextReviewAt first
+  const allDue = shuffleWithRng(
+    [...pools.商業簿記, ...pools.工業簿記].filter((q) => dueAtMap.has(q.id)),
+    rng
+  ).sort((a, b) => (dueAtMap.get(a.id) ?? 0) - (dueAtMap.get(b.id) ?? 0));
+
+  let duePickedCount = 0;
+  let unattemptedPickedCount = 0;
+
+  for (const q of allDue) {
+    if (duePickedCount >= maxReviewsToday) break;
+    if (rem[q.subject] <= 0) continue;
+    if (usedIds.has(q.id) || usedCategories.has(q.category)) continue;
+    if (!canStillSatisfyUnattempted(q.subject, q.category, unattemptedPickedCount)) continue;
+    usedIds.add(q.id);
+    usedCategories.add(q.category);
+    picked.push({ section: q.section, id: q.id });
+    rem[q.subject] -= 1;
+    duePickedCount += 1;
+  }
+
+  // Phase 2: Fill remaining slots per subject in priority order:
+  // (1) unattempted, (2) oldest attempted (not today), (3) attempted today
+  const fillFromPool = (subject: SubjectType) => {
+    const need = rem[subject];
+    if (need <= 0) return;
+
+    const unTier = unattemptedBySubject[subject];
+    const oldTier = pools[subject]
+      .filter((q) => !dueAtMap.has(q.id) && lastAttemptAt.has(q.id) && !answeredTodayIds.has(q.id))
       .sort((a, b) => (lastAttemptAt.get(a.id) ?? 0) - (lastAttemptAt.get(b.id) ?? 0));
-
-    const todayTier = pool
-      .filter(
-        (q) =>
-          !dueAtMap.has(q.id) &&
-          lastAttemptAt.has(q.id) &&
-          answeredTodayIds.has(q.id)
-      )
+    const todayTier = pools[subject]
+      .filter((q) => !dueAtMap.has(q.id) && lastAttemptAt.has(q.id) && answeredTodayIds.has(q.id))
       .sort((a, b) => (lastAttemptAt.get(a.id) ?? 0) - (lastAttemptAt.get(b.id) ?? 0));
+    // Overflow due items are only used if there are genuinely not enough non-due items
+    // to fill the subject's quota (keeps overflow reviews deferred to future days).
+    const overflowDueTier = pools[subject]
+      .filter((q) => dueAtMap.has(q.id))
+      .sort((a, b) => (dueAtMap.get(a.id) ?? 0) - (dueAtMap.get(b.id) ?? 0));
 
-    const ranked = [...dueTier, ...unattemptedTier, ...oldTier, ...todayTier];
-    let subjectCount = 0;
-
-    // 1st pass: strictly disallow duplicate categories across the entire day's 5 items
+    const ranked = [...unTier, ...oldTier, ...todayTier, ...overflowDueTier];
     for (const q of ranked) {
-      if (subjectCount >= need) break;
+      if (rem[subject] <= 0) break;
       if (usedIds.has(q.id) || usedCategories.has(q.category)) continue;
       usedIds.add(q.id);
       usedCategories.add(q.category);
       picked.push({ section: q.section, id: q.id });
-      subjectCount += 1;
+      rem[subject] -= 1;
+      if (!lastAttemptAt.has(q.id)) unattemptedPickedCount += 1;
     }
 
     // Safety fallback only if pool literally lacks distinct categories
-    if (subjectCount < need) {
+    if (rem[subject] > 0) {
       for (const q of ranked) {
-        if (subjectCount >= need) break;
+        if (rem[subject] <= 0) break;
         if (usedIds.has(q.id)) continue;
         usedIds.add(q.id);
         usedCategories.add(q.category);
         picked.push({ section: q.section, id: q.id });
-        subjectCount += 1;
+        rem[subject] -= 1;
       }
     }
   };
 
-  pickForSubject('商業簿記', quota.商業簿記);
-  pickForSubject('工業簿記', quota.工業簿記);
+  fillFromPool('商業簿記');
+  fillFromPool('工業簿記');
 
-  // If dynamic templates exist in the future, don't exceed 5 or break category uniqueness
   if (picked.length < 5 && DYNAMIC_JOURNAL_TEMPLATES.length > 0) {
     for (const t of DYNAMIC_JOURNAL_TEMPLATES) {
       if (picked.length >= 5) break;
