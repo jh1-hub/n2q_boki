@@ -301,9 +301,34 @@ export const StudyRunnerView: React.FC<Props> = ({
       sessionKey: draft.sessionKey,
       dateKey: draft.dateKey,
       title: session.title,
-      queue: session.queue.map((q) => ({ section: 'q1' as const, id: q.id })),
+      queue: session.queue.map((q) => ({
+        section: (q.section === 'q4' ? 'q4' : 'q1') as 'q1' | 'q4',
+        id: q.id,
+      })),
       index: nextIndex,
       journalAnswers: nextAnswers,
+      gradedMap: nextGradedMap,
+      results: nextResults,
+      updatedAt: Date.now(),
+    });
+  };
+
+  const persistQuickProgress = (
+    nextIndex: number,
+    nextJournalAnswers: Record<string, JournalUserAnswer>,
+    nextTableAnswers: Record<string, TableUserAnswer>,
+    nextGradedMap: Record<string, boolean>,
+    nextResults: { id: string; isCorrect: boolean; earned: number; max: number }[]
+  ) => {
+    if (session.mode !== 'quick' || !onSaveStudyDraft) return;
+    onSaveStudyDraft({
+      sessionKey: session.sessionKey,
+      title: session.title,
+      mode: 'quick',
+      queue: session.queue,
+      index: nextIndex,
+      journalAnswers: nextJournalAnswers,
+      tableAnswers: nextTableAnswers,
       gradedMap: nextGradedMap,
       results: nextResults,
       updatedAt: Date.now(),
@@ -335,7 +360,7 @@ export const StudyRunnerView: React.FC<Props> = ({
 
   const exitGuardRef = useRef<(proceed: () => void) => void>(() => {});
   exitGuardRef.current = (proceed: () => void) => {
-    if (isDaily || finished || !hasNonDailyProgress || !onSaveStudyDraft) {
+    if (isDaily || isQuick || finished || !hasNonDailyProgress || !onSaveStudyDraft) {
       proceed();
       return;
     }
@@ -345,13 +370,13 @@ export const StudyRunnerView: React.FC<Props> = ({
 
   useEffect(() => {
     if (!onRegisterExitGuard) return;
-    if (isDaily || finished) {
+    if (isDaily || isQuick || finished) {
       onRegisterExitGuard(null);
       return;
     }
     onRegisterExitGuard((proceed) => exitGuardRef.current(proceed));
     return () => onRegisterExitGuard(null);
-  }, [onRegisterExitGuard, isDaily, finished]);
+  }, [onRegisterExitGuard, isDaily, isQuick, finished]);
 
   const handleConfirmSaveAndExit = () => {
     if (!isDaily && session.mode !== 'today' && onSaveStudyDraft) {
@@ -771,7 +796,9 @@ export const StudyRunnerView: React.FC<Props> = ({
       onRecordAttempt({
         id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         questionId: currentJournal.id,
-        section: 'q1',
+        section: currentJournal.section,
+        subject: currentJournal.subject,
+        category: currentJournal.category,
         topic: currentJournal.topic,
         difficulty: currentJournal.difficulty,
         isCorrect: res.isCorrect,
@@ -803,6 +830,8 @@ export const StudyRunnerView: React.FC<Props> = ({
         id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         questionId: currentTable.id,
         section: currentTable.section,
+        subject: currentTable.subject,
+        category: currentTable.category,
         topic: currentTable.topic,
         difficulty: currentTable.difficulty,
         isCorrect: res.isCorrect,
@@ -818,13 +847,20 @@ export const StudyRunnerView: React.FC<Props> = ({
         { id: currentTable.id, isCorrect: res.isCorrect, earned: res.earnedPoints, max: res.maxPoints },
       ];
       setResults(nextResults);
-      if (res.isCorrect) playCorrectSound(soundEnabled);
-      else playWrongSound(soundEnabled);
+      if (res.isCorrect) {
+        if (isQuick && quickCorrectCount + 1 >= 5) {
+          pendingQuickCardRef.current = true;
+        }
+        playCorrectSound(soundEnabled);
+      } else {
+        playWrongSound(soundEnabled);
+      }
     }
     const nextGradedMap = { ...gradedMap, [key]: true };
     setGradedMap(nextGradedMap);
     setShowDetail(false);
     persistDailyProgress(index, journalAnswers, nextGradedMap, nextResults);
+    persistQuickProgress(index, journalAnswers, tableAnswers, nextGradedMap, nextResults);
   };
 
   const handleGrade = () => {
@@ -861,7 +897,10 @@ export const StudyRunnerView: React.FC<Props> = ({
       if (session.mode === 'today' && onSaveDailyDraft) {
         onSaveDailyDraft(null);
       }
-      if (session.mode !== 'today' && session.initialStudyDraft && onSaveStudyDraft) {
+      if (
+        (session.mode === 'quick' || (session.mode !== 'today' && session.initialStudyDraft)) &&
+        onSaveStudyDraft
+      ) {
         onSaveStudyDraft(null);
       }
       const correctCount = results.filter((r) => r.isCorrect).length;
@@ -915,7 +954,7 @@ export const StudyRunnerView: React.FC<Props> = ({
           className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 min-h-[38px] whitespace-nowrap shrink-0"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>{session.mode === 'today' ? '保存して終了' : '終了する'}</span>
+          <span>{session.mode === 'today' || session.mode === 'quick' ? '保存して終了' : '終了する'}</span>
         </button>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -981,8 +1020,8 @@ export const StudyRunnerView: React.FC<Props> = ({
       >
         <div className="space-y-1.5">
           <p className="text-[11px] text-slate-500">
-            {getSectionLabel(currentMeta.section)} · {currentMeta.topic} ·{' '}
-            {getDifficultyLabel(currentMeta.difficulty)}
+            {getSectionLabel(currentMeta.section)}（{currentMeta.subject}） · {currentMeta.category} ·{' '}
+            {currentMeta.topic} · {getDifficultyLabel(currentMeta.difficulty)}
           </p>
           {currentTable && (
             <h2
@@ -1012,6 +1051,7 @@ export const StudyRunnerView: React.FC<Props> = ({
                 const nextAnswers = { ...journalAnswers, [key]: next };
                 setJournalAnswers(nextAnswers);
                 persistDailyProgress(index, nextAnswers, gradedMap, results);
+                persistQuickProgress(index, nextAnswers, tableAnswers, gradedMap, results);
               }}
               mode="study"
               graded={isGraded}
@@ -1028,7 +1068,11 @@ export const StudyRunnerView: React.FC<Props> = ({
             <TableUnitView
               unit={currentTable}
               answer={tAns}
-              onChange={(next) => setTableAnswers((p) => ({ ...p, [key]: next }))}
+              onChange={(next) => {
+                const nextTableAnswers = { ...tableAnswers, [key]: next };
+                setTableAnswers(nextTableAnswers);
+                persistQuickProgress(index, journalAnswers, nextTableAnswers, gradedMap, results);
+              }}
               mode="study"
               graded={isGraded}
               fontSize={questionFontSize}

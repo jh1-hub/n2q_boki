@@ -22,6 +22,7 @@ import type {
   MockExamRecord,
   MockExamSet,
   QuestionFontSize,
+  QuickSubjectMode,
   ReviewItem,
   SectionType,
 } from './types';
@@ -167,14 +168,18 @@ export default function App() {
 
     setReviewQueue((prev) => {
       const existing = prev.find((r) => r.questionId === attempt.questionId);
-      const nextItem = computeNextReviewItem(
-        existing,
-        attempt.questionId,
-        attempt.section,
-        attempt.topic,
-        attempt.isCorrect,
-        attempt.timestamp
-      );
+      const nextItem: ReviewItem = {
+        ...computeNextReviewItem(
+          existing,
+          attempt.questionId,
+          attempt.section,
+          attempt.topic,
+          attempt.isCorrect,
+          attempt.timestamp
+        ),
+        subject: attempt.subject ?? existing?.subject,
+        category: attempt.category ?? existing?.category,
+      };
       saveReviewItem(nextItem).catch(() => {});
       const others = prev.filter((r) => r.questionId !== attempt.questionId);
       return [...others, nextItem];
@@ -213,6 +218,14 @@ export default function App() {
   const handleResetQuickCounter = useCallback(() => {
     setSettings((prev) => {
       const next = { ...prev, quickCorrectCount: 0 };
+      saveSettings(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const handleChangeQuickSubjectMode = useCallback((mode: QuickSubjectMode) => {
+    setSettings((prev) => {
+      const next = { ...prev, quickSubjectMode: mode };
       saveSettings(next).catch(() => {});
       return next;
     });
@@ -332,24 +345,43 @@ export default function App() {
 
   const handleStartQuick = useCallback(
     async (excludeIds?: string[]) => {
-      const { buildQuickOneJournalQueue } = await import('./utils/studyEngine');
+      const { buildQuickOneQueue } = await import('./utils/studyEngine');
       const now = Date.now();
+      const mode: QuickSubjectMode = settings.quickSubjectMode ?? 'auto';
       const excludeSet = excludeIds && excludeIds.length > 0 ? new Set(excludeIds) : undefined;
-      const queue = buildQuickOneJournalQueue(attempts, reviewQueue, excludeSet);
+      const queue = buildQuickOneQueue(attempts, reviewQueue, mode, excludeSet);
       if (queue.length === 0) {
         setView('topics');
         return;
       }
-      setStudySession({
-        sessionKey: `quick-${now}-${Math.random().toString(36).slice(2, 6)}`,
-        title: 'サクッと一題',
+      const sessionKey = `quick-${now}-${Math.random().toString(36).slice(2, 6)}`;
+      const title =
+        mode === 'auto' ? 'サクッと一題（おまかせ）' : `サクッと一題（${mode === '商業簿記' ? '商業' : '工業'}）`;
+      const draft: StudySessionDraft = {
+        sessionKey,
+        title,
         mode: 'quick',
         queue,
+        index: 0,
+        journalAnswers: {},
+        tableAnswers: {},
+        gradedMap: {},
+        results: [],
+        updatedAt: now,
+      };
+      setStudyDraft(draft);
+      saveStudyDraft(draft).catch(() => {});
+      setStudySession({
+        sessionKey,
+        title,
+        mode: 'quick',
+        queue,
+        initialStudyDraft: draft,
       });
       setView('study');
       window.scrollTo({ top: 0 });
     },
-    [attempts, reviewQueue]
+    [attempts, reviewQueue, settings.quickSubjectMode]
   );
 
   const handleStartReview = useCallback(() => {
@@ -740,6 +772,8 @@ export default function App() {
             hasExamDraft={examDraft !== null}
             dailyDraft={dailyDraft}
             studyDraft={studyDraft}
+            quickSubjectMode={settings.quickSubjectMode ?? 'auto'}
+            onChangeQuickSubjectMode={handleChangeQuickSubjectMode}
             onChangeExamDate={handleChangeExamDate}
             onStartQuick={() => {
               void handleStartQuick();

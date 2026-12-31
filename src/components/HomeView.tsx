@@ -28,9 +28,11 @@ import type {
   AttemptRecord,
   CardOwnedRecord,
   MockExamRecord,
+  QuickSubjectMode,
   ReviewItem,
 } from '../types';
 import type { DailyJournalDraft, StudySessionDraft } from '../utils/db';
+import { getDailySubjectQuota } from '../utils/studyEngine';
 import {
   computeLearningStreak,
   computeSectionAccuracy,
@@ -54,6 +56,8 @@ interface Props {
   hasExamDraft: boolean;
   dailyDraft: DailyJournalDraft | null;
   studyDraft?: StudySessionDraft | null;
+  quickSubjectMode: QuickSubjectMode;
+  onChangeQuickSubjectMode: (mode: QuickSubjectMode) => void;
   onChangeExamDate: (date: string | null) => void;
   onStartQuick: () => void;
   onStartDaily: () => void;
@@ -77,6 +81,8 @@ export const HomeView: React.FC<Props> = ({
   hasExamDraft,
   dailyDraft,
   studyDraft,
+  quickSubjectMode,
+  onChangeQuickSubjectMode,
   onChangeExamDate,
   onStartQuick,
   onStartDaily,
@@ -111,11 +117,14 @@ export const HomeView: React.FC<Props> = ({
   );
 
   const todayKey = getLocalDateKey(now);
+  const todayQuota = getDailySubjectQuota(todayKey);
   const todayCount = attempts.filter((a) => getLocalDateKey(a.timestamp) === todayKey).length;
   const todayQuickCount = attempts.filter(
     (a) => a.mode === 'quick' && getLocalDateKey(a.timestamp) === todayKey
   ).length;
   const todayWrongQueue = getTodayDailyQuickWrongQueue(attempts, now);
+  const quickDraft = studyDraft?.mode === 'quick' ? studyDraft : null;
+  const otherStudyDraft = studyDraft && studyDraft.mode !== 'quick' ? studyDraft : null;
 
   const dailyDoneCount = dailyDraft ? dailyDraft.results.length : 0;
   const dailyTotalCount = dailyDraft ? dailyDraft.queue.length : 5;
@@ -284,37 +293,98 @@ export const HomeView: React.FC<Props> = ({
       </section>
 
       {/* Quick 1-Question Entry (between 今週の学習 and 今日の仕訳5題) */}
-      <section aria-label="サクッと一題">
-        <button
-          type="button"
-          onClick={onStartQuick}
-          className="group relative w-full text-left rounded-3xl boki-quick-tile border border-violet-300/40 p-4 sm:p-5 text-white flex items-center justify-between gap-3 overflow-hidden hover:brightness-105 active:scale-[0.985] transition-all"
-        >
-          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-            <span
-              className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/18 border border-white/25 text-4xl sm:text-[42px] leading-none shadow-sm shrink-0 group-hover:scale-105 group-hover:rotate-3 transition-transform select-none"
-              aria-hidden="true"
-            >
-              ⚡
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-tight">
-                サクッと一題
-              </h2>
-              <p className="text-xs sm:text-sm text-violet-50/90 mt-1 leading-snug">
-                大問1から1問だけ・スキマ時間に
-              </p>
+      <section aria-label="サクッと一題" className="space-y-2">
+        <div className="rounded-3xl boki-quick-tile border border-violet-300/40 p-4 sm:p-5 text-white overflow-hidden space-y-3">
+          <button
+            type="button"
+            onClick={onStartQuick}
+            className="group w-full text-left flex items-center justify-between gap-3 active:scale-[0.99] transition-transform"
+          >
+            <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+              <span
+                className="inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/18 border border-white/25 text-4xl sm:text-[42px] leading-none shadow-sm shrink-0 group-hover:scale-105 group-hover:rotate-3 transition-transform select-none"
+                aria-hidden="true"
+              >
+                ⚡
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-tight">
+                  サクッと一題
+                </h2>
+                <p className="text-xs sm:text-sm text-violet-50/90 mt-1 leading-snug">
+                  {quickSubjectMode === 'auto'
+                    ? '商業と工業を交互に出題・短い計算問題あり'
+                    : `${quickSubjectMode}から1問・${quickSubjectMode === '工業簿記' ? '短い計算問題あり' : 'スキマ時間に'}`}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col items-end gap-1.5 shrink-0 text-right">
+              {todayQuickCount > 0 && (
+                <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-violet-50">
+                  今日 {todayQuickCount}題
+                </span>
+              )}
+              <ArrowRight className="w-4 h-4 text-violet-100/90 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+          </button>
+
+          <div
+            className="grid grid-cols-3 gap-1 rounded-xl bg-black/20 p-1"
+            role="group"
+            aria-label="サクッと一題の出題科目"
+          >
+            {(
+              [
+                { value: 'auto', label: 'おまかせ' },
+                { value: '商業簿記', label: '商業' },
+                { value: '工業簿記', label: '工業' },
+              ] as const
+            ).map((opt) => {
+              const active = quickSubjectMode === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => onChangeQuickSubjectMode(opt.value)}
+                  aria-pressed={active}
+                  className={`min-h-[34px] rounded-lg text-xs font-bold transition-colors ${
+                    active
+                      ? 'bg-white text-[#4C1D95] shadow-xs'
+                      : 'text-violet-100 hover:bg-white/12'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {quickDraft && onResumeStudyDraft && (
+          <div className="rounded-xl border border-violet-300 bg-violet-50 px-4 py-2.5 flex items-center justify-between gap-2.5">
+            <div className="min-w-0 text-xs sm:text-sm font-medium text-violet-950 truncate">
+              前回のサクッと一題が途中です
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {onDiscardStudyDraft && (
+                <button
+                  type="button"
+                  onClick={onDiscardStudyDraft}
+                  className="min-h-[34px] px-2.5 rounded-lg border border-violet-300 bg-white text-violet-900 text-xs font-medium hover:bg-violet-100/70"
+                >
+                  破棄
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onResumeStudyDraft}
+                className="min-h-[34px] px-3.5 rounded-lg bg-[#4C1D95] text-white text-xs font-semibold hover:bg-violet-900"
+              >
+                続きから再開
+              </button>
             </div>
           </div>
-          <div className="flex flex-col items-end gap-1.5 shrink-0 text-right">
-            {todayQuickCount > 0 && (
-              <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-violet-50">
-                今日 {todayQuickCount}題
-              </span>
-            )}
-            <ArrowRight className="w-4 h-4 text-violet-100/90 group-hover:translate-x-0.5 transition-transform" />
-          </div>
-        </button>
+        )}
       </section>
 
       {/* Primary Hero: Full-width 今日の仕訳5題 */}
@@ -340,8 +410,8 @@ export const HomeView: React.FC<Props> = ({
                   {dailyDraft
                     ? '途中から再開できます'
                     : streak.dailyClearedToday
-                    ? '大問1のみ・もう1セット挑戦可'
-                    : '大問1のみ・3問正解でカード獲得'}
+                    ? `商業${todayQuota.商業簿記}＋工業${todayQuota.工業簿記}・もう1セット挑戦可`
+                    : `商業${todayQuota.商業簿記}＋工業${todayQuota.工業簿記}・3問正解でカード獲得`}
                 </p>
               </div>
             </div>
@@ -494,13 +564,13 @@ export const HomeView: React.FC<Props> = ({
       )}
 
       {/* Resume strip for manually saved non-daily study session */}
-      {studyDraft && onResumeStudyDraft && (
+      {otherStudyDraft && onResumeStudyDraft && (
         <div className="rounded-xl border border-slate-300 bg-white px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="min-w-0 text-sm text-slate-900">
-            <p className="font-medium truncate">保存した演習：{studyDraft.title}</p>
+            <p className="font-medium truncate">保存した演習：{otherStudyDraft.title}</p>
             <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
-              進捗 {studyDraft.results.length}/{studyDraft.queue.length}問 ·{' '}
-              {studyDraft.index + 1}問目から再開
+              進捗 {otherStudyDraft.results.length}/{otherStudyDraft.queue.length}問 ·{' '}
+              {otherStudyDraft.index + 1}問目から再開
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">

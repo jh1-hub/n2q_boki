@@ -174,6 +174,7 @@ export interface MockExamRecord {
 }
 
 export type QuestionFontSize = 'sm' | 'md' | 'lg';
+export type QuickSubjectMode = 'auto' | SubjectType;
 
 export interface AppSettings {
   hideCalcInExam: boolean;
@@ -182,6 +183,7 @@ export interface AppSettings {
   soundEnabled?: boolean;
   examDate?: string | null;
   quickCorrectCount?: number;
+  quickSubjectMode?: QuickSubjectMode;
 }
 
 export type CardCategory =

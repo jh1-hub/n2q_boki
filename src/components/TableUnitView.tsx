@@ -288,37 +288,66 @@ export const TableUnitView: React.FC<Props> = ({
       );
     }
 
+    const toggleSign = () => {
+      if (graded) return;
+      const cur = (val ?? '').trim();
+      const next = cur.startsWith('-') ? cur.slice(1) : `-${cur}`;
+      updateBlank(blank.id, next);
+    };
+
+    const toggleBtnClass = compact
+      ? 'shrink-0 inline-flex items-center justify-center min-w-[26px] h-[28px] sm:h-[30px] px-1 rounded border border-violet-300 bg-white text-[11px] font-mono font-bold text-violet-800 hover:bg-violet-50 active:bg-violet-100 transition-colors'
+      : fontSize === 'lg'
+      ? 'shrink-0 inline-flex items-center justify-center min-w-[50px] min-h-[54px] rounded-xl border border-violet-300 bg-white text-lg font-mono font-bold text-violet-800 hover:bg-violet-50 active:bg-violet-100 transition-colors'
+      : fontSize === 'sm'
+      ? 'shrink-0 inline-flex items-center justify-center min-w-[44px] min-h-[46px] rounded-xl border border-violet-300 bg-white text-base font-mono font-bold text-violet-800 hover:bg-violet-50 active:bg-violet-100 transition-colors'
+      : 'shrink-0 inline-flex items-center justify-center min-w-[48px] min-h-[50px] rounded-xl border border-violet-300 bg-white text-base font-mono font-bold text-violet-800 hover:bg-violet-50 active:bg-violet-100 transition-colors';
+
     return (
-      <div className="relative flex items-center">
-        <input
-          type="text"
-          inputMode="numeric"
-          disabled={graded}
-          aria-label={blank.label}
-          value={val}
-          placeholder={compact ? '入力' : '数値を入力'}
-          onFocus={() =>
-            onFocusAmount(blank.label, (v) => updateBlank(blank.id, v))
-          }
-          onChange={(e) => {
-            const raw = e.target.value.replace(/[^0-9,-]/g, '');
-            updateBlank(blank.id, raw);
-          }}
-          className={`w-full border font-mono tabular-nums text-right focus:outline-none ${baseBorder} ${
-            compact
-              ? `${COMPACT_INPUT_CLASS[fontSize]} min-w-[92px]`
-              : fontSize === 'lg'
-              ? 'min-h-[54px] pl-4 pr-10 text-xl font-semibold rounded-xl'
-              : fontSize === 'sm'
-              ? 'min-h-[46px] pl-3.5 pr-10 text-base font-semibold rounded-xl'
-              : 'min-h-[50px] pl-4 pr-10 text-lg font-semibold rounded-xl'
-          }`}
-        />
-        {!compact && blank.unit && (
-          <span className="absolute right-3.5 text-sm text-slate-500 pointer-events-none">
-            {blank.unit}
-          </span>
+      <div className={`flex items-center ${compact ? 'gap-1' : 'gap-2'}`}>
+        {!graded && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleSign}
+            aria-label={`${blank.label}の符号を反転`}
+            title="プラス・マイナス切替"
+            className={toggleBtnClass}
+          >
+            ±
+          </button>
         )}
+        <div className="relative flex-1 flex items-center min-w-0">
+          <input
+            type="text"
+            inputMode="numeric"
+            disabled={graded}
+            aria-label={blank.label}
+            value={val}
+            placeholder={compact ? '入力' : '数値を入力'}
+            onFocus={() =>
+              onFocusAmount(blank.label, (v) => updateBlank(blank.id, v))
+            }
+            onChange={(e) => {
+              const raw = e.target.value.replace(/[^0-9,-]/g, '');
+              updateBlank(blank.id, raw);
+            }}
+            className={`w-full border font-mono tabular-nums text-right focus:outline-none ${baseBorder} ${
+              compact
+                ? `${COMPACT_INPUT_CLASS[fontSize]} min-w-[80px]`
+                : fontSize === 'lg'
+                ? 'min-h-[54px] pl-4 pr-10 text-xl font-semibold rounded-xl'
+                : fontSize === 'sm'
+                ? 'min-h-[46px] pl-3.5 pr-10 text-base font-semibold rounded-xl'
+                : 'min-h-[50px] pl-4 pr-10 text-lg font-semibold rounded-xl'
+            }`}
+          />
+          {!compact && blank.unit && (
+            <span className="absolute right-3.5 text-sm text-slate-500 pointer-events-none">
+              {blank.unit}
+            </span>
+          )}
+        </div>
       </div>
     );
   };

@@ -3,8 +3,9 @@ import {
   createDynamicInstanceId,
   DYNAMIC_JOURNAL_TEMPLATES,
 } from '../data/dynamicJournalTemplates';
-import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
+import { JOURNAL_QUESTIONS, resolveJournalQuestion } from '../data/journalQuestions';
 import {
+  ALL_TABLE_UNITS,
   Q2_FULL_SETS,
   Q3_FULL_SETS,
   Q4_FULL_SETS,
@@ -16,50 +17,90 @@ import type {
   Difficulty,
   MockExamRecord,
   MockExamSet,
+  QuickSubjectMode,
   ReviewItem,
+  SectionType,
+  SubjectType,
   TableUnit,
 } from '../types';
 import {
   computeWeakestQ1Topic,
   getLocalDateKey,
-  getRecommendedDifficultyWeights,
 } from './studyStats';
 
 export * from './studyStats';
 
-function weightedPick<T extends { id: string; difficulty: Difficulty }>(
-  pool: T[],
-  count: number,
-  weights: Record<Difficulty, number>,
-  priorityIds: Set<string>
-): T[] {
-  const picked: T[] = [];
-  const used = new Set<string>();
-
-  const prioritized = pool.filter((item) => priorityIds.has(item.id));
-  for (const item of prioritized.slice(0, Math.max(1, Math.floor(count / 2)))) {
-    picked.push(item);
-    used.add(item.id);
+function shuffleWithRng<T>(arr: T[], rng: () => number = Math.random): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
   }
+  return copy;
+}
 
-  while (picked.length < count) {
-    const remaining = pool.filter((item) => !used.has(item.id));
-    if (remaining.length === 0) break;
-
-    const r = Math.random();
-    let target: Difficulty = 'standard';
-    if (r < weights.basic) target = 'basic';
-    else if (r < weights.basic + weights.standard) target = 'standard';
-    else target = 'advanced';
-
-    const byDiff = remaining.filter((item) => item.difficulty === target);
-    const candidates = byDiff.length > 0 ? byDiff : remaining;
-    const choice = candidates[Math.floor(Math.random() * candidates.length)];
-    picked.push(choice);
-    used.add(choice.id);
+/**
+ * 日付キー（YYYY-MM-DD）から、今日の仕訳5題の商業・工業配分を返す。
+ * 偶数日：商業3＋工業2 ／ 奇数日：商業2＋工業3
+ */
+export function getDailySubjectQuota(dateKey: string): Record<SubjectType, number> {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  let dayNum = 0;
+  if (m) {
+    dayNum = Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000);
+  } else {
+    dayNum = Math.floor(Date.now() / 86400000);
   }
+  return dayNum % 2 === 0
+    ? { 商業簿記: 3, 工業簿記: 2 }
+    : { 商業簿記: 2, 工業簿記: 3 };
+}
 
-  return picked;
+export interface DailyQueueOptions {
+  now?: number;
+  dateKey?: string;
+  rng?: () => number;
+}
+
+function getAttemptSubject(a: AttemptRecord): SubjectType | undefined {
+  if (a.subject === '商業簿記' || a.subject === '工業簿記') return a.subject;
+  const j = resolveJournalQuestion(a.questionId);
+  if (j) return j.subject;
+  const t = resolveTableUnit(a.questionId);
+  if (t) return t.subject;
+  if (a.section === 'q1' || a.section === 'q2' || a.section === 'q3') return '商業簿記';
+  if (a.section === 'q4' || a.section === 'q5') return '工業簿記';
+  return undefined;
+}
+
+/**
+ * サクッと一題で次に狙う科目を決定する。
+ * おまかせ（auto）の場合は、直前のサクッと一題と反対の科目を返す。
+ */
+export function resolveQuickTargetSubject(
+  attempts: AttemptRecord[],
+  mode: QuickSubjectMode = 'auto'
+): SubjectType {
+  if (mode === '商業簿記' || mode === '工業簿記') return mode;
+  let latest: AttemptRecord | undefined;
+  for (const a of attempts) {
+    if (a.mode !== 'quick') continue;
+    if (!latest || a.timestamp >= latest.timestamp) {
+      latest = a;
+    }
+  }
+  if (!latest) return '商業簿記';
+  const prevSubject = getAttemptSubject(latest);
+  return prevSubject === '商業簿記' ? '工業簿記' : '商業簿記';
+}
+
+/**
+ * サクッと一題用の短い計算・表問題（空欄3つ以内・ミニ問題）を返す。
+ */
+export function getQuickShortCalcUnits(subject?: SubjectType): TableUnit[] {
+  return ALL_TABLE_UNITS.filter(
+    (u) => !u.isFullSet && u.blanks.length <= 3 && (!subject || u.subject === subject)
+  );
 }
 
 /**
@@ -174,81 +215,229 @@ export function buildTargetedFiveQueue(
 }
 
 /**
- * 今日の仕訳5題（段階1では3級専用の絞り込みを撤去。段階3で商業/工業の交互配分を実装）
+ * 今日の仕訳5題
+ * - 日ごとに「商業3＋工業2」と「商業2＋工業3」を交互に出題
+ * - 復習期限の問題（nextReviewAt <= now）を最優先し、次に未回答の問題、次に回答日時が古い問題を出題
+ * - 同じ日の5題に、同じカテゴリを2問入れない
  */
 export function buildDailyFiveJournalQueue(
   attempts: AttemptRecord[],
   reviewQueue: ReviewItem[],
-  excludeIds?: Set<string>
+  excludeIds?: Set<string>,
+  options?: DailyQueueOptions
 ): { section: 'q1' | 'q4'; id: string }[] {
   if (JOURNAL_QUESTIONS.length === 0 && DYNAMIC_JOURNAL_TEMPLATES.length === 0) {
     return [];
   }
 
-  const now = Date.now();
-  const todayKey = getLocalDateKey(now);
-  const dueIds = new Set(
-    reviewQueue
-      .filter((r) => (r.section === 'q1' || r.section === 'q4') && r.nextReviewAt <= now)
-      .map((r) => r.questionId)
-  );
-  const answeredTodayIds = new Set(
-    attempts
-      .filter(
-        (a) =>
-          (a.section === 'q1' || a.section === 'q4') &&
-          getLocalDateKey(a.timestamp) === todayKey
-      )
-      .map((a) => a.questionId)
-  );
+  const now = options?.now ?? Date.now();
+  const todayKey = options?.dateKey ?? getLocalDateKey(now);
+  const rng = options?.rng ?? Math.random;
+  const quota = getDailySubjectQuota(todayKey);
+
+  const dueAtMap = new Map<string, number>();
+  for (const r of reviewQueue) {
+    if ((r.section === 'q1' || r.section === 'q4') && r.nextReviewAt <= now) {
+      const prev = dueAtMap.get(r.questionId);
+      if (prev === undefined || r.nextReviewAt < prev) {
+        dueAtMap.set(r.questionId, r.nextReviewAt);
+      }
+    }
+  }
+
+  const answeredTodayIds = new Set<string>();
   const lastAttemptAt = new Map<string, number>();
   for (const a of attempts) {
     if (a.section !== 'q1' && a.section !== 'q4') continue;
+    if (getLocalDateKey(a.timestamp) === todayKey) {
+      answeredTodayIds.add(a.questionId);
+    }
     const prevTs = lastAttemptAt.get(a.questionId) ?? -1;
     if (a.timestamp > prevTs) lastAttemptAt.set(a.questionId, a.timestamp);
   }
 
-  const withoutExcluded =
-    excludeIds && excludeIds.size > 0
-      ? JOURNAL_QUESTIONS.filter((q) => !excludeIds.has(q.id))
-      : JOURNAL_QUESTIONS;
-  const basePool = withoutExcluded.length >= 5 ? withoutExcluded : JOURNAL_QUESTIONS;
-  const freshPool = basePool.filter(
-    (q) => !answeredTodayIds.has(q.id) || dueIds.has(q.id)
-  );
-  const pool = freshPool.length >= 5 ? freshPool : basePool;
+  const usedIds = new Set<string>();
+  const usedCategories = new Set<string>();
+  const picked: { section: 'q1' | 'q4'; id: string }[] = [];
 
-  const weights = getRecommendedDifficultyWeights(attempts, 'q1');
-  const dynamicPicked = DYNAMIC_JOURNAL_TEMPLATES.slice(0, Math.min(2, DYNAMIC_JOURNAL_TEMPLATES.length)).map(
-    (t) => ({
-      section: t.section,
-      id: createDynamicInstanceId(t.id),
-    })
-  );
+  const pickForSubject = (subject: SubjectType, need: number) => {
+    const allForSubject = JOURNAL_QUESTIONS.filter((q) => q.subject === subject);
+    const eligible =
+      excludeIds && excludeIds.size > 0
+        ? allForSubject.filter((q) => !excludeIds.has(q.id))
+        : allForSubject;
+    const pool = eligible.length >= need ? eligible : allForSubject;
 
-  const staticCount = Math.max(0, 5 - dynamicPicked.length);
-  const pickedStatic = weightedPick(pool, staticCount, weights, dueIds);
+    const dueTier = shuffleWithRng(
+      pool.filter((q) => dueAtMap.has(q.id)),
+      rng
+    ).sort((a, b) => (dueAtMap.get(a.id) ?? 0) - (dueAtMap.get(b.id) ?? 0));
 
-  const combined: { section: 'q1' | 'q4'; id: string }[] = [
-    ...pickedStatic.map((q) => ({ section: q.section, id: q.id })),
-    ...dynamicPicked,
-  ];
-  for (let i = combined.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [combined[i], combined[j]] = [combined[j], combined[i]];
+    const unattemptedTier = shuffleWithRng(
+      pool.filter((q) => !dueAtMap.has(q.id) && !lastAttemptAt.has(q.id)),
+      rng
+    );
+
+    const oldTier = pool
+      .filter(
+        (q) =>
+          !dueAtMap.has(q.id) &&
+          lastAttemptAt.has(q.id) &&
+          !answeredTodayIds.has(q.id)
+      )
+      .sort((a, b) => (lastAttemptAt.get(a.id) ?? 0) - (lastAttemptAt.get(b.id) ?? 0));
+
+    const todayTier = pool
+      .filter(
+        (q) =>
+          !dueAtMap.has(q.id) &&
+          lastAttemptAt.has(q.id) &&
+          answeredTodayIds.has(q.id)
+      )
+      .sort((a, b) => (lastAttemptAt.get(a.id) ?? 0) - (lastAttemptAt.get(b.id) ?? 0));
+
+    const ranked = [...dueTier, ...unattemptedTier, ...oldTier, ...todayTier];
+    let subjectCount = 0;
+
+    // 1st pass: strictly disallow duplicate categories across the entire day's 5 items
+    for (const q of ranked) {
+      if (subjectCount >= need) break;
+      if (usedIds.has(q.id) || usedCategories.has(q.category)) continue;
+      usedIds.add(q.id);
+      usedCategories.add(q.category);
+      picked.push({ section: q.section, id: q.id });
+      subjectCount += 1;
+    }
+
+    // Safety fallback only if pool literally lacks distinct categories
+    if (subjectCount < need) {
+      for (const q of ranked) {
+        if (subjectCount >= need) break;
+        if (usedIds.has(q.id)) continue;
+        usedIds.add(q.id);
+        usedCategories.add(q.category);
+        picked.push({ section: q.section, id: q.id });
+        subjectCount += 1;
+      }
+    }
+  };
+
+  pickForSubject('商業簿記', quota.商業簿記);
+  pickForSubject('工業簿記', quota.工業簿記);
+
+  // If dynamic templates exist in the future, don't exceed 5 or break category uniqueness
+  if (picked.length < 5 && DYNAMIC_JOURNAL_TEMPLATES.length > 0) {
+    for (const t of DYNAMIC_JOURNAL_TEMPLATES) {
+      if (picked.length >= 5) break;
+      if (usedCategories.has(t.category)) continue;
+      usedCategories.add(t.category);
+      picked.push({ section: t.section, id: createDynamicInstanceId(t.id) });
+    }
   }
-  return combined.slice(0, 5);
+
+  return shuffleWithRng(picked, rng).slice(0, 5);
 }
 
 /**
- * サクッと一題（段階3で「おまかせ／商業／工業」切替・計算問題混在を実装）
+ * サクッと一題
+ * - mode: 'auto'（おまかせ：商業と工業を交互）/ '商業簿記' / '工業簿記'
+ * - 仕訳に加えて短い計算問題（空欄3つ以内のミニ問題）も混ぜる
+ * - 復習期限の問題 → 未回答の問題 → 古い問題 の順で優先
+ */
+export function buildQuickOneQueue(
+  attempts: AttemptRecord[],
+  reviewQueue: ReviewItem[],
+  mode: QuickSubjectMode = 'auto',
+  excludeIds?: Set<string>,
+  options?: DailyQueueOptions
+): { section: SectionType; id: string }[] {
+  const now = options?.now ?? Date.now();
+  const rng = options?.rng ?? Math.random;
+  const targetSubject = resolveQuickTargetSubject(attempts, mode);
+
+  const journalPool = JOURNAL_QUESTIONS.filter((q) => q.subject === targetSubject).map((q) => ({
+    section: q.section as SectionType,
+    id: q.id,
+    kind: 'journal' as const,
+  }));
+  const calcPool = getQuickShortCalcUnits(targetSubject).map((u) => ({
+    section: u.section as SectionType,
+    id: u.id,
+    kind: 'calc' as const,
+  }));
+
+  const combinedAll = [...journalPool, ...calcPool];
+  if (combinedAll.length === 0) return [];
+
+  const filtered =
+    excludeIds && excludeIds.size > 0
+      ? combinedAll.filter((item) => !excludeIds.has(item.id))
+      : combinedAll;
+  const pool = filtered.length > 0 ? filtered : combinedAll;
+
+  const dueAtMap = new Map<string, number>();
+  for (const r of reviewQueue) {
+    if (r.nextReviewAt <= now) {
+      const prev = dueAtMap.get(r.questionId);
+      if (prev === undefined || r.nextReviewAt < prev) {
+        dueAtMap.set(r.questionId, r.nextReviewAt);
+      }
+    }
+  }
+
+  const lastAttemptAt = new Map<string, number>();
+  for (const a of attempts) {
+    const prevTs = lastAttemptAt.get(a.questionId) ?? -1;
+    if (a.timestamp > prevTs) lastAttemptAt.set(a.questionId, a.timestamp);
+  }
+
+  const pickFromTier = (tier: typeof pool) => {
+    if (tier.length === 0) return undefined;
+    const journals = tier.filter((x) => x.kind === 'journal');
+    const calcs = tier.filter((x) => x.kind === 'calc');
+    if (journals.length > 0 && calcs.length > 0) {
+      // Check the previous quick attempt kind to keep a crisp mix (~40% short calc)
+      let prevQuickIsCalc = false;
+      let latestQuickTs = -1;
+      for (const a of attempts) {
+        if (a.mode !== 'quick') continue;
+        if (a.timestamp >= latestQuickTs) {
+          latestQuickTs = a.timestamp;
+          prevQuickIsCalc = Boolean(resolveTableUnit(a.questionId));
+        }
+      }
+      const chooseCalc = prevQuickIsCalc ? rng() < 0.25 : rng() < 0.45;
+      const bucket = chooseCalc ? calcs : journals;
+      return bucket[Math.floor(rng() * bucket.length)];
+    }
+    return tier[Math.floor(rng() * tier.length)];
+  };
+
+  const dueTier = pool.filter((item) => dueAtMap.has(item.id));
+  const duePick = pickFromTier(dueTier);
+  if (duePick) return [{ section: duePick.section, id: duePick.id }];
+
+  const unattemptedTier = pool.filter((item) => !lastAttemptAt.has(item.id));
+  const unattemptedPick = pickFromTier(unattemptedTier);
+  if (unattemptedPick) return [{ section: unattemptedPick.section, id: unattemptedPick.id }];
+
+  const sortedOld = [...pool].sort(
+    (a, b) => (lastAttemptAt.get(a.id) ?? 0) - (lastAttemptAt.get(b.id) ?? 0)
+  );
+  const oldestWindow = sortedOld.slice(0, Math.max(1, Math.min(4, sortedOld.length)));
+  const fallbackPick = pickFromTier(oldestWindow) ?? sortedOld[0];
+  return fallbackPick ? [{ section: fallbackPick.section, id: fallbackPick.id }] : [];
+}
+
+/**
+ * 後方互換ラッパー（旧インターフェース用）
  */
 export function buildQuickOneJournalQueue(
   attempts: AttemptRecord[],
   reviewQueue: ReviewItem[],
   excludeIds?: Set<string>
-): { section: 'q1' | 'q4'; id: string }[] {
-  return buildDailyFiveJournalQueue(attempts, reviewQueue, excludeIds).slice(0, 1);
+): { section: SectionType; id: string }[] {
+  return buildQuickOneQueue(attempts, reviewQueue, 'auto', excludeIds);
 }
 
 /**
