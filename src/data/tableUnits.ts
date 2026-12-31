@@ -1,0 +1,62 @@
+import type { SectionType, SubjectType, TableUnit } from '../types';
+import { resolveDynamicTableUnit } from './dynamicTableTemplates';
+
+/**
+ * 日商簿記2級 表・計算問題レジストリ（段階2・段階4で追加）
+ * q2: 商業の個別論点（20点）
+ * q3: 決算（20点）
+ * q4: 工業の原価計算表（16点）
+ * q5: 標準・直接原価計算など（12点）
+ */
+export const Q2_FULL_SETS: TableUnit[] = [];
+export const Q3_FULL_SETS: TableUnit[] = [];
+export const Q4_FULL_SETS: TableUnit[] = [];
+export const Q5_FULL_SETS: TableUnit[] = [];
+
+export const Q2_MINI_QUESTIONS: TableUnit[] = [];
+export const Q3_MINI_QUESTIONS: TableUnit[] = [];
+export const Q4_MINI_QUESTIONS: TableUnit[] = [];
+export const Q5_MINI_QUESTIONS: TableUnit[] = [];
+
+export const ALL_TABLE_UNITS: TableUnit[] = [
+  ...Q2_FULL_SETS,
+  ...Q3_FULL_SETS,
+  ...Q4_FULL_SETS,
+  ...Q5_FULL_SETS,
+  ...Q2_MINI_QUESTIONS,
+  ...Q3_MINI_QUESTIONS,
+  ...Q4_MINI_QUESTIONS,
+  ...Q5_MINI_QUESTIONS,
+];
+
+export function getTableFullSetsBySection(
+  section: 'q2' | 'q3' | 'q4' | 'q5'
+): TableUnit[] {
+  if (section === 'q2') return Q2_FULL_SETS;
+  if (section === 'q3') return Q3_FULL_SETS;
+  if (section === 'q4') return Q4_FULL_SETS;
+  return Q5_FULL_SETS;
+}
+
+export function getTablesBySubject(subject: SubjectType): TableUnit[] {
+  return ALL_TABLE_UNITS.filter((u) => u.subject === subject);
+}
+
+export function getTablesByCategory(
+  subject: SubjectType,
+  category: string
+): TableUnit[] {
+  return ALL_TABLE_UNITS.filter(
+    (u) => u.subject === subject && u.category === category
+  );
+}
+
+export function getTablesBySection(section: SectionType): TableUnit[] {
+  return ALL_TABLE_UNITS.filter((u) => u.section === section);
+}
+
+export function resolveTableUnit(id: string): TableUnit | undefined {
+  const staticHit = ALL_TABLE_UNITS.find((u) => u.id === id);
+  if (staticHit) return staticHit;
+  return resolveDynamicTableUnit(id);
+}

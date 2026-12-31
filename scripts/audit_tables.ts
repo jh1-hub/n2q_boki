@@ -1,0 +1,254 @@
+import {
+  CATEGORIES_BY_SUBJECT,
+  COMMERCIAL_CATEGORIES,
+  EXAM_SECTIONS,
+  EXAM_TOTAL_POINTS,
+  FORBIDDEN_HAND_BILL_TERMS,
+  INDUSTRIAL_CATEGORIES,
+  isValidCategoryForSubject,
+} from '../src/config/examConfig';
+import { DYNAMIC_JOURNAL_TEMPLATES } from '../src/data/dynamicJournalTemplates';
+import { DYNAMIC_TABLE_TEMPLATES } from '../src/data/dynamicTableTemplates';
+import { JOURNAL_QUESTIONS } from '../src/data/journalQuestions';
+import { FIXED_MOCK_EXAMS } from '../src/data/mockExams';
+import { ALL_TABLE_UNITS } from '../src/data/tableUnits';
+
+interface Issue {
+  id: string;
+  check: string;
+  detail: string;
+}
+
+const errors: Issue[] = [];
+const warnings: Issue[] = [];
+
+function fail(id: string, check: string, detail: string) {
+  errors.push({ id, check, detail });
+}
+
+function warn(id: string, check: string, detail: string) {
+  warnings.push({ id, check, detail });
+}
+
+function containsForbiddenBillTerm(text: string): string | null {
+  for (const term of FORBIDDEN_HAND_BILL_TERMS) {
+    if (text.includes(term)) return term;
+  }
+  return null;
+}
+
+// 1. Unique ID checks across ALL items
+const seenIds = new Set<string>();
+const registerId = (id: string, kind: string) => {
+  if (!id || id.trim() === '') {
+    fail(kind, 'empty-id', `Empty ID in ${kind}`);
+    return;
+  }
+  if (seenIds.has(id)) {
+    fail(id, 'duplicate-id', `Duplicate ID found in ${kind}: ${id}`);
+  }
+  seenIds.add(id);
+};
+
+// 2. Journal question audits (debit/credit balance, explanations, subject/category, forbidden terms)
+for (const q of JOURNAL_QUESTIONS) {
+  registerId(q.id, 'journal');
+  if (!isValidCategoryForSubject(q.subject, q.category)) {
+    fail(q.id, 'invalid-category', `${q.subject} / "${q.category}" is not in examConfig`);
+  }
+  if (q.debit.length === 0 || q.credit.length === 0) {
+    fail(q.id, 'journal-empty-side', 'Debit or credit lines are empty');
+  }
+  const dSum = q.debit.reduce((s, l) => s + l.amount, 0);
+  const cSum = q.credit.reduce((s, l) => s + l.amount, 0);
+  if (dSum <= 0 || cSum <= 0) {
+    fail(q.id, 'journal-positive', `Non-positive debit=${dSum} or credit=${cSum}`);
+  }
+  if (dSum !== cSum) {
+    fail(q.id, 'journal-balance', `Debit=${dSum} !== Credit=${cSum}`);
+  }
+  if (!q.summary.trim() || q.explanationSteps.length === 0) {
+    fail(q.id, 'missing-explanation', 'Missing summary or explanationSteps');
+  }
+  const textBlob = [
+    q.prompt,
+    q.summary,
+    ...q.explanationSteps,
+    ...q.debit.map((l) => l.account),
+    ...q.credit.map((l) => l.account),
+  ].join(' ');
+  const hit = containsForbiddenBillTerm(textBlob);
+  if (hit) {
+    fail(q.id, 'forbidden-bill-term', `Contains 2027-excluded hand bill term: "${hit}"`);
+  }
+}
+
+// 3. Dynamic journal templates sanity check
+for (const tpl of DYNAMIC_JOURNAL_TEMPLATES) {
+  registerId(tpl.id, 'dynamic-journal-template');
+  const sample = tpl.generate(() => 0.5, `${tpl.id}~audit`);
+  const dSum = sample.debit.reduce((s, l) => s + l.amount, 0);
+  const cSum = sample.credit.reduce((s, l) => s + l.amount, 0);
+  if (dSum !== cSum || dSum <= 0) {
+    fail(tpl.id, 'dynamic-journal-balance', `Sample debit=${dSum} !== credit=${cSum}`);
+  }
+  if (!isValidCategoryForSubject(tpl.subject, tpl.category)) {
+    fail(tpl.id, 'invalid-category', `${tpl.subject} / "${tpl.category}" is not in examConfig`);
+  }
+}
+
+// 4. Table unit audits (points sum, full-set points match examConfig, colSpan, blanks, forbidden terms)
+for (const unit of ALL_TABLE_UNITS) {
+  registerId(unit.id, 'table');
+  if (!isValidCategoryForSubject(unit.subject, unit.category)) {
+    fail(unit.id, 'invalid-category', `${unit.subject} / "${unit.category}" is not in examConfig`);
+  }
+  const pointSum = unit.blanks.reduce((s, b) => s + b.points, 0);
+  if (pointSum !== unit.totalPoints) {
+    fail(unit.id, 'table-points-sum', `sum(blank.points)=${pointSum} !== totalPoints=${unit.totalPoints}`);
+  }
+  if (unit.isFullSet) {
+    const targetPts = EXAM_SECTIONS[unit.section].tablePoints;
+    if (targetPts !== undefined && unit.totalPoints !== targetPts) {
+      fail(
+        unit.id,
+        'table-fullset-points',
+        `Full ${unit.section} table expected ${targetPts}pt, got ${unit.totalPoints}pt`
+      );
+    }
+  }
+  const blankIds = new Set<string>();
+  for (const b of unit.blanks) {
+    if (blankIds.has(b.id)) fail(unit.id, 'blank-duplicate', `Duplicate blank id: ${b.id}`);
+    blankIds.add(b.id);
+    if (b.inputType === 'select') {
+      if (!b.options || !b.options.includes(String(b.answer))) {
+        fail(unit.id, 'blank-select-answer', `Blank ${b.id} answer "${b.answer}" not in options`);
+      }
+    } else if (typeof b.answer !== 'number' || !Number.isFinite(b.answer)) {
+      fail(unit.id, 'blank-number-answer', `Blank ${b.id} invalid number answer: ${b.answer}`);
+    }
+    if (!b.explanation.trim()) {
+      fail(unit.id, 'blank-explanation', `Blank ${b.id} missing explanation`);
+    }
+  }
+  const refCounts = new Map<string, number>();
+  unit.rows.forEach((row, rIdx) => {
+    const spanSum = row.cells.reduce((s, c) => s + (c.colSpan ?? 1), 0);
+    if (spanSum !== unit.columns.length) {
+      fail(unit.id, 'table-colspan', `Row ${rIdx} colSpan=${spanSum} !== columns=${unit.columns.length}`);
+    }
+    for (const c of row.cells) {
+      if (c.blankId) {
+        if (!blankIds.has(c.blankId)) {
+          fail(unit.id, 'unknown-blank-ref', `Row ${rIdx} references unknown blank "${c.blankId}"`);
+        }
+        refCounts.set(c.blankId, (refCounts.get(c.blankId) ?? 0) + 1);
+      }
+    }
+  });
+  for (const b of unit.blanks) {
+    const cnt = refCounts.get(b.id) ?? 0;
+    if (cnt !== 1) {
+      fail(unit.id, 'blank-ref-count', `Blank ${b.id} referenced ${cnt} times (expected 1)`);
+    }
+  }
+  const textBlob = [
+    unit.title,
+    unit.prompt,
+    unit.summary,
+    ...unit.explanationSteps,
+    ...(unit.notes ?? []),
+  ].join(' ');
+  const hit = containsForbiddenBillTerm(textBlob);
+  if (hit) {
+    fail(unit.id, 'forbidden-bill-term', `Contains 2027-excluded hand bill term: "${hit}"`);
+  }
+}
+
+// 5. Dynamic table templates sanity check
+for (const tpl of DYNAMIC_TABLE_TEMPLATES) {
+  registerId(tpl.id, 'dynamic-table-template');
+  const sample = tpl.generate(() => 0.5, `${tpl.id}~audit`);
+  const pSum = sample.blanks.reduce((s, b) => s + b.points, 0);
+  if (pSum !== sample.totalPoints) {
+    fail(tpl.id, 'dynamic-table-points', `Sample sum=${pSum} !== totalPoints=${sample.totalPoints}`);
+  }
+}
+
+// 6. Exam config total points sanity check
+const configSum = Object.values(EXAM_SECTIONS).reduce((s, c) => s + c.maxPoints, 0);
+if (configSum !== EXAM_TOTAL_POINTS) {
+  fail('examConfig', 'config-total-points', `sum(section.maxPoints)=${configSum} !== ${EXAM_TOTAL_POINTS}`);
+}
+
+// 7. Mock exam set integrity
+const journalMap = new Map(JOURNAL_QUESTIONS.map((q) => [q.id, q]));
+const tableMap = new Map(ALL_TABLE_UNITS.map((u) => [u.id, u]));
+for (const set of FIXED_MOCK_EXAMS) {
+  registerId(set.id, 'mock-exam');
+  let pts = 0;
+  for (const id of set.q1Ids) {
+    const q = journalMap.get(id);
+    if (!q) fail(set.id, 'mock-q1-missing', `Missing q1 id: ${id}`);
+    else pts += q.points;
+  }
+  for (const id of set.q4JournalIds) {
+    const q = journalMap.get(id);
+    if (!q) fail(set.id, 'mock-q4j-missing', `Missing q4 journal id: ${id}`);
+    else pts += q.points;
+  }
+  for (const [label, id] of [
+    ['q2', set.q2Id],
+    ['q3', set.q3Id],
+    ['q4Table', set.q4TableId],
+    ['q5', set.q5Id],
+  ] as const) {
+    const u = tableMap.get(id);
+    if (!u) fail(set.id, `mock-${label}-missing`, `Missing ${label} id: ${id}`);
+    else pts += u.totalPoints;
+  }
+  if (pts !== EXAM_TOTAL_POINTS) {
+    fail(set.id, 'mock-total-points', `Total points=${pts} !== ${EXAM_TOTAL_POINTS}`);
+  }
+}
+
+// 8. Category count summary report
+console.log('=== BOKI 2 Content Audit ===');
+console.log(
+  `Config total: ${configSum}pt (Q1:${EXAM_SECTIONS.q1.maxPoints} Q2:${EXAM_SECTIONS.q2.maxPoints} Q3:${EXAM_SECTIONS.q3.maxPoints} Q4:${EXAM_SECTIONS.q4.maxPoints} Q5:${EXAM_SECTIONS.q5.maxPoints})`
+);
+console.log(
+  `Loaded: Journals=${JOURNAL_QUESTIONS.length}, DynamicJournals=${DYNAMIC_JOURNAL_TEMPLATES.length}, Tables=${ALL_TABLE_UNITS.length}, DynamicTables=${DYNAMIC_TABLE_TEMPLATES.length}, MockExams=${FIXED_MOCK_EXAMS.length}`
+);
+console.log(
+  `Categories defined: 商業簿記=${COMMERCIAL_CATEGORIES.length}, 工業簿記=${INDUSTRIAL_CATEGORIES.length}`
+);
+
+for (const subject of ['商業簿記', '工業簿記'] as const) {
+  const emptyCats = CATEGORIES_BY_SUBJECT[subject].filter((cat) => {
+    const jCnt = JOURNAL_QUESTIONS.filter((q) => q.subject === subject && q.category === cat).length;
+    const tCnt = ALL_TABLE_UNITS.filter((u) => u.subject === subject && u.category === cat).length;
+    return jCnt + tCnt === 0;
+  });
+  if (emptyCats.length > 0) {
+    warn(subject, 'empty-categories', `${emptyCats.length}/${CATEGORIES_BY_SUBJECT[subject].length} categories have 0 items yet (Stage 2+ will populate)`);
+  }
+}
+
+if (warnings.length > 0) {
+  console.log(`\nWarnings (${warnings.length}):`);
+  for (const w of warnings) {
+    console.log(`  [WARN] ${w.id} (${w.check}): ${w.detail}`);
+  }
+}
+
+if (errors.length > 0) {
+  console.error(`\nFAILED with ${errors.length} error(s):`);
+  for (const e of errors) {
+    console.error(`  [ERR] ${e.id} (${e.check}): ${e.detail}`);
+  }
+  process.exit(1);
+}
+
+console.log('\nPASS: All structural, balance, ID uniqueness, exam config, and forbidden-term checks passed.');
