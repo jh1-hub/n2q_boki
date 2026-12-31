@@ -62,6 +62,7 @@ const FORBIDDEN_OUT_OF_SCOPE_TERMS = [
   '内部利益率',
   '経済的発注量',
   '負ののれん',
+  '自己株式',
 ] as const;
 
 function containsForbiddenBillTerm(text: string): string | null {
@@ -317,7 +318,7 @@ for (const card of CARD_CATALOG) {
   if (!card.name.trim() || !card.emoji.trim() || !card.description.trim() || !card.example.trim() || !card.flavor.trim()) {
     fail(card.id, 'card-missing-field', 'Missing required field (name/emoji/description/example/flavor)');
   }
-  const blob = `${card.name} ${card.description} ${card.example} ${card.flavor}`;
+  const blob = `${card.name} ${card.description} ${card.example} ${card.flavor} ${(card.derivedNames ?? []).join(' ')}`;
   const hit = containsForbiddenBillTerm(blob);
   if (hit) {
     fail(card.id, 'card-forbidden-bill-term', `Contains 2027-excluded hand bill term: "${hit}"`);
