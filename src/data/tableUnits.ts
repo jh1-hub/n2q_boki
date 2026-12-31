@@ -3,10 +3,12 @@ import {
   COMMERCIAL_Q2_MINI_TABLES,
   COMMERCIAL_Q3_MINI_TABLES,
 } from './commercial/miniTables';
+import { INDUSTRIAL_Q4_MINI_TABLES } from './industrial/miniTablesQ4';
+import { INDUSTRIAL_Q5_MINI_TABLES } from './industrial/miniTablesQ5';
 import { resolveDynamicTableUnit } from './dynamicTableTemplates';
 
 /**
- * 日商簿記2級 表・計算問題レジストリ（段階2・段階4で追加）
+ * 日商簿記2級 表・計算問題レジストリ（段階2完了：商業4問 ＋ 工業18問 ＝ 計22問／大問フルセットは段階4）
  * q2: 商業の個別論点（20点）
  * q3: 決算（20点）
  * q4: 工業の原価計算表（16点）
@@ -19,8 +21,8 @@ export const Q5_FULL_SETS: TableUnit[] = [];
 
 export const Q2_MINI_QUESTIONS: TableUnit[] = [...COMMERCIAL_Q2_MINI_TABLES];
 export const Q3_MINI_QUESTIONS: TableUnit[] = [...COMMERCIAL_Q3_MINI_TABLES];
-export const Q4_MINI_QUESTIONS: TableUnit[] = [];
-export const Q5_MINI_QUESTIONS: TableUnit[] = [];
+export const Q4_MINI_QUESTIONS: TableUnit[] = [...INDUSTRIAL_Q4_MINI_TABLES];
+export const Q5_MINI_QUESTIONS: TableUnit[] = [...INDUSTRIAL_Q5_MINI_TABLES];
 
 export const ALL_TABLE_UNITS: TableUnit[] = [
   ...Q2_FULL_SETS,
