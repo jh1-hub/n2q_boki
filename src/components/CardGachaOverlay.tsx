@@ -39,7 +39,9 @@ export const CardGachaOverlay: React.FC<Props> = ({
   badgeText,
   onAcceptCard,
 }) => {
-  const [drawnCard, setDrawnCard] = useState<CardDefinition>(() => drawRandomCard());
+  const [drawnCard, setDrawnCard] = useState<CardDefinition>(() =>
+    drawRandomCard(undefined, cardCollection)
+  );
   const [phase, setPhase] = useState<GachaPhase>('sealed');
   const [hasRerolled, setHasRerolled] = useState(false);
   const [revealNonce, setRevealNonce] = useState(0);
@@ -71,7 +73,7 @@ export const CardGachaOverlay: React.FC<Props> = ({
 
   const handleReroll = () => {
     if (!canReroll) return;
-    const nextCard = drawRandomCard(drawnCard.id);
+    const nextCard = drawRandomCard(drawnCard.id, cardCollection);
     const nextIsNew = !((cardCollection[nextCard.id]?.count ?? 0) > 0);
     setDrawnCard(nextCard);
     setHasRerolled(true);

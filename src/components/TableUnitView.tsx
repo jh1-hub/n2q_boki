@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { QuestionFontSize, TableBlank, TableUnit, TableUserAnswer } from '../types';
 import { formatNumber } from '../utils/scoring';
+import { NormalizedAmountInput } from './NormalizedAmountInput';
 
 interface TBEntry {
   account: string;
@@ -318,23 +319,16 @@ export const TableUnitView: React.FC<Props> = ({
           </button>
         )}
         <div className="relative flex-1 flex items-center min-w-0">
-          <input
-            type="text"
-            inputMode="numeric"
+          <NormalizedAmountInput
             disabled={graded}
             aria-label={blank.label}
             value={val}
+            allowNegative
             placeholder={compact ? '入力' : '数値を入力'}
             onFocus={() =>
               onFocusAmount(blank.label, (v) => updateBlank(blank.id, v))
             }
-            onChange={(e) => {
-              const raw = e.target.value
-                .normalize('NFKC')
-                .replace(/[−ー△▲]/g, '-')
-                .replace(/[^0-9,-]/g, '');
-              updateBlank(blank.id, raw);
-            }}
+            onValueChange={(raw) => updateBlank(blank.id, raw)}
             className={`w-full border font-mono tabular-nums text-right focus:outline-none ${baseBorder} ${
               compact
                 ? `${COMPACT_INPUT_CLASS[fontSize]} min-w-[80px]`

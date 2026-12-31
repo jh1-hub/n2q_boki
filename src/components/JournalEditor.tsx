@@ -3,6 +3,7 @@ import { Calculator, CheckCircle2, ChevronDown, Plus, Trash2, XCircle } from 'lu
 import type { JournalQuestion, JournalUserAnswer, QuestionFontSize } from '../types';
 import { formatNumber, parseNumericInput } from '../utils/scoring';
 import { AccountPickerSheet } from './AccountPickerSheet';
+import { NormalizedAmountInput } from './NormalizedAmountInput';
 
 const MAX_LINES = 5;
 
@@ -180,9 +181,7 @@ export const JournalEditor: React.FC<Props> = ({
             <span className="absolute left-2 text-[10px] sm:text-xs text-slate-400 pointer-events-none select-none">
               ¥
             </span>
-            <input
-              type="text"
-              inputMode="numeric"
+            <NormalizedAmountInput
               disabled={graded}
               aria-label={`${labelText} 金額`}
               value={line.amount}
@@ -192,10 +191,7 @@ export const JournalEditor: React.FC<Props> = ({
                   updateLine(side, idx, { amount: val })
                 )
               }
-              onChange={(e) => {
-                const raw = e.target.value.normalize('NFKC').replace(/[^0-9,]/g, '');
-                updateLine(side, idx, { amount: raw });
-              }}
+              onValueChange={(raw) => updateLine(side, idx, { amount: raw })}
               className={`w-full min-h-[34px] sm:min-h-[40px] pl-5 pr-2 font-mono tabular-nums text-right ${FONT_SIZE_INPUT[fontSize]} border focus:outline-none focus:ring-2 focus:ring-violet-600 ${
                 mode === 'exam' ? 'rounded' : 'rounded-lg'
               } ${

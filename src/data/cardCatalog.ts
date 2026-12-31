@@ -1,4 +1,4 @@
-import type { CardCategory, CardDefinition } from '../types';
+import type { CardCategory, CardDefinition, CardOwnedRecord } from '../types';
 
 export interface CardCategoryMeta {
   key: CardCategory;
@@ -69,7 +69,7 @@ type RawCardTuple = readonly [
 
 /**
  * 日商簿記2級（2027年4月適用 出題区分表準拠）カードカタログ
- * - 全7分類・各8枚以上（合計59枚）
+ * - 全7分類・各8枚以上（合計64枚）
  * - 紙の手形・負ののれん・本支店内部利益は含めない
  * - リースは借手の使用権資産・リース負債で表記
  */
@@ -171,6 +171,16 @@ const RAW_CARDS: readonly RawCardTuple[] = [
     '国庫補助金などで取得した固定資産の簿価を直接減額する処理。',
     '受贈時（借）普通預金 200,000 ／（貸）国庫補助金受贈益 200,000\n圧縮時（借）固定資産圧縮損 200,000 ／（貸）建物 200,000',
     '受贈益と圧縮損を相殺して、課税を将来に繰り延べる（税金がなくなるわけではない）。',
+  ],
+  [
+    'c2-ast-10',
+    'asset',
+    '銀行勘定調整表',
+    '🔍',
+    '当座預金の帳簿残高と銀行の残高証明書のズレを原因別に調整する表。',
+    '一致後の残高 ＝ 帳簿残高 ± 当社側未処理・誤記 ＝ 証明書残高 ± 銀行側未反映',
+    '連絡未通知や誤記は当社側で仕訳。時間外預入など銀行側の項目は仕訳しない。',
+    ['両者区分調整法'],
   ],
 
   // =========================================================================
@@ -464,6 +474,27 @@ const RAW_CARDS: readonly RawCardTuple[] = [
     undefined,
     ['繰延税金資産', 'その他有価証券'],
   ],
+  [
+    'c2-con-09',
+    'consolidation_tax',
+    '合併とのれん',
+    '💎',
+    '吸収合併で交付した対価が、受入純資産の時価を上回る差額を資産計上する処理。',
+    'のれん ＝ 交付株式等の時価 −（受入資産時価 − 引継負債時価）',
+    '仲介手数料などの取得関連費用は、のれんに含めず発生時の費用（支払手数料）へ。',
+    ['吸収合併'],
+    ['のれん償却', '支配獲得日の資本連結'],
+  ],
+  [
+    'c2-con-10',
+    'consolidation_tax',
+    '本支店会計',
+    '🏬',
+    '本店と支店の内部取引や未達取引を整理し、合併財務諸表を作成する会計。',
+    '未達商品送付（支店側）：（借）仕入 xxx ／（貸）本店 xxx',
+    '照合後は本店・支店勘定が必ず一致して相殺消去される。未達商品も棚卸に加算。',
+    ['未達取引'],
+  ],
 
   // =========================================================================
   // 5. 原価要素 (8)
@@ -635,6 +666,26 @@ const RAW_CARDS: readonly RawCardTuple[] = [
     '在庫が増えた月は、全部原価計算の利益のほうが大きくなる。',
     undefined,
     ['損益分岐点・CVP分析'],
+  ],
+  [
+    'c2-mth-09',
+    'costing_method',
+    '製造原価報告書',
+    '📄',
+    '当期に完成した製品の製造原価の内訳を示す報告書（C/R）。',
+    '当期製品製造原価 ＝ 期首仕掛品 ＋ 当期総製造費用 − 期末仕掛品',
+    '直接材料・労務・経費＋製造間接費が総製造費用。仕掛品を増減して完成分を出す。',
+    ['C/R'],
+  ],
+  [
+    'c2-mth-10',
+    'costing_method',
+    '本社工場会計',
+    '🔀',
+    '本社の商業帳簿と工場の工業帳簿を分け、本社・工場勘定でつなぐ記帳法。',
+    '本社が工場買掛金を立替払：工場側（借）買掛金 xxx ／（貸）本社 xxx',
+    '自分側にない勘定（現金預金や仕掛品）の代わりに相手方の「本社」「工場」を使う。',
+    ['工場会計の独立'],
   ],
 
   // =========================================================================
@@ -816,13 +867,31 @@ export function hasDerivedRelation(card: CardDefinition): boolean {
 }
 
 /**
- * Draw a random card from the Level-2 master catalog.
+ * Draw a random card from the Level-2 master catalog, strongly favoring unowned cards.
+ * When both unowned and owned cards are available in the pool, picks from unowned
+ * with 75% probability (uniformly within the chosen group).
  * Optionally excludes a specific card ID (used for 1-time rerolls).
  */
-export function drawRandomCard(excludeCardId?: string): CardDefinition {
+export function drawRandomCard(
+  excludeCardId?: string,
+  cardCollection?: Record<string, CardOwnedRecord>
+): CardDefinition {
   const pool = excludeCardId
     ? CARD_CATALOG.filter((c) => c.id !== excludeCardId)
     : CARD_CATALOG;
+  if (pool.length === 0) return CARD_CATALOG[0];
+
+  if (cardCollection) {
+    const unowned = pool.filter((c) => (cardCollection[c.id]?.count ?? 0) === 0);
+    const owned = pool.filter((c) => (cardCollection[c.id]?.count ?? 0) > 0);
+    if (unowned.length > 0 && owned.length > 0) {
+      const target = Math.random() < 0.75 ? unowned : owned;
+      return target[Math.floor(Math.random() * target.length)] ?? pool[0];
+    }
+    const target = unowned.length > 0 ? unowned : owned;
+    return target[Math.floor(Math.random() * target.length)] ?? pool[0];
+  }
+
   const idx = Math.floor(Math.random() * pool.length);
   return pool[idx] ?? CARD_CATALOG[0];
 }
