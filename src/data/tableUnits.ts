@@ -15,6 +15,7 @@ import {
   COMMERCIAL_Q2_MINI_TABLES_EXTRA,
   COMMERCIAL_Q3_MINI_TABLES_EXTRA,
 } from './commercial/miniTablesExtra';
+import { COMMERCIAL_Q2_MINI_TABLES_EXTRA2 } from './commercial/miniTablesExtra2';
 import {
   INDUSTRIAL_Q4_FULL_SETS,
   INDUSTRIAL_Q5_FULL_SETS,
@@ -24,11 +25,12 @@ import {
   INDUSTRIAL_Q5_FULL_SETS_EXTRA,
 } from './industrial/fullTablesExtra';
 import { INDUSTRIAL_Q4_MINI_TABLES } from './industrial/miniTablesQ4';
+import { INDUSTRIAL_Q4_MINI_TABLES_EXTRA2 } from './industrial/miniTablesExtra2';
 import { INDUSTRIAL_Q5_MINI_TABLES } from './industrial/miniTablesQ5';
 import { resolveDynamicTableUnit } from './dynamicTableTemplates';
 
 /**
- * 日商簿記2級 表・計算問題レジストリ（ミニ34問 ＋ 本番大問24問 ＝ 計58問）
+ * 日商簿記2級 表・計算問題レジストリ（ミニ46問 ＋ 本番大問24問 ＝ 計70問）
  * q2: 商業の個別論点（20点）
  * q3: 決算（20点）
  * q4: 工業の原価計算表（16点）
@@ -54,12 +56,16 @@ export const Q5_FULL_SETS: TableUnit[] = [
 export const Q2_MINI_QUESTIONS: TableUnit[] = [
   ...COMMERCIAL_Q2_MINI_TABLES,
   ...COMMERCIAL_Q2_MINI_TABLES_EXTRA,
+  ...COMMERCIAL_Q2_MINI_TABLES_EXTRA2,
 ];
 export const Q3_MINI_QUESTIONS: TableUnit[] = [
   ...COMMERCIAL_Q3_MINI_TABLES,
   ...COMMERCIAL_Q3_MINI_TABLES_EXTRA,
 ];
-export const Q4_MINI_QUESTIONS: TableUnit[] = [...INDUSTRIAL_Q4_MINI_TABLES];
+export const Q4_MINI_QUESTIONS: TableUnit[] = [
+  ...INDUSTRIAL_Q4_MINI_TABLES,
+  ...INDUSTRIAL_Q4_MINI_TABLES_EXTRA2,
+];
 export const Q5_MINI_QUESTIONS: TableUnit[] = [...INDUSTRIAL_Q5_MINI_TABLES];
 
 export const ALL_TABLE_UNITS: TableUnit[] = [
