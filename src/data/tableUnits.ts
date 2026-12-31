@@ -4,9 +4,17 @@ import {
   COMMERCIAL_Q3_FULL_SETS,
 } from './commercial/fullTables';
 import {
+  COMMERCIAL_Q2_FULL_SETS_EXTRA,
+  COMMERCIAL_Q3_FULL_SETS_EXTRA,
+} from './commercial/fullTablesExtra';
+import {
   COMMERCIAL_Q2_MINI_TABLES,
   COMMERCIAL_Q3_MINI_TABLES,
 } from './commercial/miniTables';
+import {
+  COMMERCIAL_Q2_MINI_TABLES_EXTRA,
+  COMMERCIAL_Q3_MINI_TABLES_EXTRA,
+} from './commercial/miniTablesExtra';
 import {
   INDUSTRIAL_Q4_FULL_SETS,
   INDUSTRIAL_Q5_FULL_SETS,
@@ -16,19 +24,31 @@ import { INDUSTRIAL_Q5_MINI_TABLES } from './industrial/miniTablesQ5';
 import { resolveDynamicTableUnit } from './dynamicTableTemplates';
 
 /**
- * 日商簿記2級 表・計算問題レジストリ（段階4完了：ミニ22問 ＋ 本番大問8問 ＝ 計30問）
+ * 日商簿記2級 表・計算問題レジストリ（ミニ34問 ＋ 本番大問16問 ＝ 計50問）
  * q2: 商業の個別論点（20点）
  * q3: 決算（20点）
  * q4: 工業の原価計算表（16点）
  * q5: 標準・直接原価計算など（12点）
  */
-export const Q2_FULL_SETS: TableUnit[] = [...COMMERCIAL_Q2_FULL_SETS];
-export const Q3_FULL_SETS: TableUnit[] = [...COMMERCIAL_Q3_FULL_SETS];
+export const Q2_FULL_SETS: TableUnit[] = [
+  ...COMMERCIAL_Q2_FULL_SETS,
+  ...COMMERCIAL_Q2_FULL_SETS_EXTRA,
+];
+export const Q3_FULL_SETS: TableUnit[] = [
+  ...COMMERCIAL_Q3_FULL_SETS,
+  ...COMMERCIAL_Q3_FULL_SETS_EXTRA,
+];
 export const Q4_FULL_SETS: TableUnit[] = [...INDUSTRIAL_Q4_FULL_SETS];
 export const Q5_FULL_SETS: TableUnit[] = [...INDUSTRIAL_Q5_FULL_SETS];
 
-export const Q2_MINI_QUESTIONS: TableUnit[] = [...COMMERCIAL_Q2_MINI_TABLES];
-export const Q3_MINI_QUESTIONS: TableUnit[] = [...COMMERCIAL_Q3_MINI_TABLES];
+export const Q2_MINI_QUESTIONS: TableUnit[] = [
+  ...COMMERCIAL_Q2_MINI_TABLES,
+  ...COMMERCIAL_Q2_MINI_TABLES_EXTRA,
+];
+export const Q3_MINI_QUESTIONS: TableUnit[] = [
+  ...COMMERCIAL_Q3_MINI_TABLES,
+  ...COMMERCIAL_Q3_MINI_TABLES_EXTRA,
+];
 export const Q4_MINI_QUESTIONS: TableUnit[] = [...INDUSTRIAL_Q4_MINI_TABLES];
 export const Q5_MINI_QUESTIONS: TableUnit[] = [...INDUSTRIAL_Q5_MINI_TABLES];
 

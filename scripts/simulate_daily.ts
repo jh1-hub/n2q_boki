@@ -329,28 +329,36 @@ function testWeakTopicIncludesQ4(): number {
 
 function testPreTrialBalanceSums(): number {
   let errors = 0;
+  const pairs: Array<[string, string, string]> = [
+    ['整理前借方:', '整理前貸方:', ''],
+    ['本店整理前借方:', '本店整理前貸方:', '(本店)'],
+    ['支店整理前借方:', '支店整理前貸方:', '(支店)'],
+  ];
+  const sumLine = (line: string, prefix: string) =>
+    line
+      .slice(prefix.length)
+      .split('/')
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .reduce((s, tok) => {
+        const m = tok.match(/([0-9,]+)\s*$/);
+        return s + (m ? Number(m[1].replace(/,/g, '')) : 0);
+      }, 0);
+
   for (const unit of ALL_TABLE_UNITS) {
     if (!unit.notes) continue;
-    const dLine = unit.notes.find((l) => l.startsWith('整理前借方:'));
-    const cLine = unit.notes.find((l) => l.startsWith('整理前貸方:'));
-    if (!dLine || !cLine) continue;
-    const sumLine = (line: string, prefix: string) =>
-      line
-        .slice(prefix.length)
-        .split('/')
-        .map((t) => t.trim())
-        .filter(Boolean)
-        .reduce((s, tok) => {
-          const m = tok.match(/([0-9,]+)\s*$/);
-          return s + (m ? Number(m[1].replace(/,/g, '')) : 0);
-        }, 0);
-    const dSum = sumLine(dLine, '整理前借方:');
-    const cSum = sumLine(cLine, '整理前貸方:');
-    if (dSum !== cSum || dSum <= 0) {
-      console.error(`[FAIL:TB] ${unit.id}: debit=${dSum} !== credit=${cSum}`);
-      errors++;
-    } else {
-      console.log(`  [TB OK] ${unit.id}: 借方 ${dSum.toLocaleString()} === 貸方 ${cSum.toLocaleString()}`);
+    for (const [dPrefix, cPrefix, tag] of pairs) {
+      const dLine = unit.notes.find((l) => l.startsWith(dPrefix));
+      const cLine = unit.notes.find((l) => l.startsWith(cPrefix));
+      if (!dLine || !cLine) continue;
+      const dSum = sumLine(dLine, dPrefix);
+      const cSum = sumLine(cLine, cPrefix);
+      if (dSum !== cSum || dSum <= 0) {
+        console.error(`[FAIL:TB] ${unit.id}${tag}: debit=${dSum} !== credit=${cSum}`);
+        errors++;
+      } else {
+        console.log(`  [TB OK] ${unit.id}${tag}: 借方 ${dSum.toLocaleString()} === 貸方 ${cSum.toLocaleString()}`);
+      }
     }
   }
   return errors;

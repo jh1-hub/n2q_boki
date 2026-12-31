@@ -181,6 +181,12 @@ export const HomeView: React.FC<Props> = ({
           </button>
         </div>
 
+        {countdown.dateStr <= '2027-03-31' && (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950 leading-relaxed">
+            この試験は旧出題範囲です。本アプリは2027年4月以降の範囲に対応しています
+          </p>
+        )}
+
         {editingExamDate && (
           <div className="rounded-xl border border-violet-200 bg-violet-50/75 px-3 py-2.5 flex flex-wrap items-center gap-2 text-xs">
             <label className="font-semibold text-violet-950 whitespace-nowrap" htmlFor="exam-date-input">
@@ -657,13 +663,13 @@ export const HomeView: React.FC<Props> = ({
         >
           <div className="flex items-start justify-between">
             <Layers className="w-5 h-5 text-[#4C1D95]" />
-            <span className="text-xs font-mono tabular-nums text-slate-500">商業/工業</span>
+            <span className="text-xs font-mono tabular-nums text-slate-500">Q1〜Q5</span>
           </div>
           <div>
-            <h2 className="text-base font-semibold text-slate-900">分野別トレーニング</h2>
+            <h2 className="text-base font-semibold text-slate-900">大問別・分野別演習</h2>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
               {JOURNAL_QUESTION_COUNT + TABLE_UNIT_COUNT > 0
-                ? `仕訳${JOURNAL_QUESTION_COUNT}問 · 表/計算${TABLE_UNIT_COUNT}問（全32カテゴリ）`
+                ? `第1〜5問別 · 表/計算${TABLE_UNIT_COUNT}問 · 仕訳${JOURNAL_QUESTION_COUNT}問`
                 : '商業簿記17分野・工業簿記15分野（問題準備中）'}
             </p>
           </div>
