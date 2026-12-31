@@ -329,7 +329,10 @@ export const TableUnitView: React.FC<Props> = ({
               onFocusAmount(blank.label, (v) => updateBlank(blank.id, v))
             }
             onChange={(e) => {
-              const raw = e.target.value.replace(/[^0-9,-]/g, '');
+              const raw = e.target.value
+                .normalize('NFKC')
+                .replace(/[−ー△▲]/g, '-')
+                .replace(/[^0-9,-]/g, '');
               updateBlank(blank.id, raw);
             }}
             className={`w-full border font-mono tabular-nums text-right focus:outline-none ${baseBorder} ${

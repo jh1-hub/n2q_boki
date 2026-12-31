@@ -34,8 +34,44 @@ function warn(id: string, check: string, detail: string) {
   warnings.push({ id, check, detail });
 }
 
+const FORBIDDEN_OUT_OF_SCOPE_TERMS = [
+  '市場販売目的',
+  '製品マスター',
+  '受注制作',
+  '繰延内部利益',
+  '新株予約権',
+  '社債発行費',
+  '社債発行差金',
+  '割引発行',
+  '打歩発行',
+  '買入償還',
+  '抽選償還',
+  '圧縮積立金',
+  '積立金方式',
+  'ストック・オプション',
+  '資産除去債務',
+  '減損会計',
+  '減損損失',
+  '包括利益',
+  '連産品',
+  '活動基準原価計算',
+  '事業部制',
+  '振替価格',
+  '正味現在価値',
+  '内部利益率',
+  '経済的発注量',
+  '負ののれん',
+] as const;
+
 function containsForbiddenBillTerm(text: string): string | null {
   for (const term of FORBIDDEN_HAND_BILL_TERMS) {
+    if (text.includes(term)) return term;
+  }
+  return null;
+}
+
+function containsOutOfScopeTerm(text: string): string | null {
+  for (const term of FORBIDDEN_OUT_OF_SCOPE_TERMS) {
     if (text.includes(term)) return term;
   }
   return null;
@@ -89,6 +125,7 @@ for (const q of JOURNAL_QUESTIONS) {
     }
   }
   const textBlob = [
+    q.topic,
     q.prompt,
     q.summary,
     ...q.explanationSteps,
@@ -99,6 +136,25 @@ for (const q of JOURNAL_QUESTIONS) {
   const hit = containsForbiddenBillTerm(textBlob);
   if (hit) {
     fail(q.id, 'forbidden-bill-term', `Contains 2027-excluded hand bill term: "${hit}"`);
+  }
+  const contentOnlyBlob = [
+    q.topic,
+    q.prompt,
+    q.summary,
+    q.examTip ?? '',
+    ...q.explanationSteps,
+    ...q.debit.map((l) => l.account),
+    ...q.credit.map((l) => l.account),
+  ].join(' ');
+  const scopeHit = containsOutOfScopeTerm(contentOnlyBlob);
+  if (scopeHit) {
+    fail(q.id, 'out-of-scope-term', `Contains 2027 Level-2 out-of-scope term: "${scopeHit}"`);
+  }
+  const optionScopeHit = containsOutOfScopeTerm(
+    q.accountOptions.filter((o) => o !== '負ののれん発生益').join(' ')
+  );
+  if (optionScopeHit) {
+    fail(q.id, 'out-of-scope-option', `accountOptions contains out-of-scope term: "${optionScopeHit}"`);
   }
   if (textBlob.includes('小切手')) {
     warn(q.id, 'paper-check-term', 'Mentions 小切手 (verify 2027 syllabus compatibility)');
@@ -177,14 +233,21 @@ for (const unit of ALL_TABLE_UNITS) {
   }
   const textBlob = [
     unit.title,
+    unit.topic,
     unit.prompt,
     unit.summary,
     ...unit.explanationSteps,
     ...(unit.notes ?? []),
+    ...unit.blanks.map((b) => `${b.label} ${b.prompt} ${b.explanation}`),
+    ...unit.rows.flatMap((r) => r.cells.map((c) => (typeof c.text === 'string' ? c.text : ''))),
   ].join(' ');
   const hit = containsForbiddenBillTerm(textBlob);
   if (hit) {
     fail(unit.id, 'forbidden-bill-term', `Contains 2027-excluded hand bill term: "${hit}"`);
+  }
+  const scopeHit = containsOutOfScopeTerm(textBlob);
+  if (scopeHit) {
+    fail(unit.id, 'out-of-scope-term', `Contains 2027 Level-2 out-of-scope term: "${scopeHit}"`);
   }
 }
 
@@ -260,6 +323,10 @@ for (const card of CARD_CATALOG) {
   }
   if (blob.includes('負ののれん') || blob.includes('内部利益')) {
     fail(card.id, 'card-excluded-term', `Contains excluded term (負ののれん / 内部利益)`);
+  }
+  const scopeHit = containsOutOfScopeTerm(blob);
+  if (scopeHit) {
+    fail(card.id, 'card-out-of-scope-term', `Contains 2027 Level-2 out-of-scope term: "${scopeHit}"`);
   }
 }
 

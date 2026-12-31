@@ -8,17 +8,15 @@ import type {
 
 export function parseNumericInput(raw: string): number | null {
   const cleaned = raw
+    .normalize('NFKC')
+    .replace(/[−ー△▲]/g, '-')
     .replace(/,/g, '')
     .replace(/¥/g, '')
     .replace(/円/g, '')
     .replace(/\s+/g, '')
     .trim();
   if (cleaned === '' || cleaned === '-') return null;
-  // Convert full-width digits
-  const half = cleaned.replace(/[０-９]/g, (ch) =>
-    String.fromCharCode(ch.charCodeAt(0) - 0xfee0)
-  );
-  const num = Number(half);
+  const num = Number(cleaned);
   if (!Number.isFinite(num)) return null;
   return num;
 }

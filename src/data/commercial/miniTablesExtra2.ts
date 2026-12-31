@@ -94,8 +94,8 @@ export const COMMERCIAL_Q2_MINI_TABLES_EXTRA2: TableUnit[] = [
     title: 'ソフトウェア償却・研究開発費の集計',
     prompt: '決算日（3月31日）において、次の資料にもとづき各金額（A〜C）を入力しなさい。',
     notes: [
-      '自社利用ソフトウェア：当期10月1日に完成・利用開始（取得原価1,200,000円、利用可能期間5年、定額法・月割・残存価額0）。',
-      '市場販売目的ソフトウェア：取得原価900,000円、見込販売数量3,000個、当期実際販売数量600個（見込販売数量に基づく償却を行う）。',
+      '自社利用ソフトウェアA：当期10月1日に完成・利用開始（取得原価1,200,000円、利用可能期間5年、定額法・月割・残存価額0）。',
+      '自社利用ソフトウェアB：前期首から利用している自社利用ソフトウェア（取得原価900,000円、利用可能期間5年、定額法・残存価額0）。',
       '当期の研究開発支出：新製品研究の人件費260,000円、他に転用できない専用実験器具140,000円。',
     ],
     columns: [
@@ -103,19 +103,19 @@ export const COMMERCIAL_Q2_MINI_TABLES_EXTRA2: TableUnit[] = [
       { label: '金額（円）', align: 'right' },
     ],
     rows: [
-      { cells: [{ text: '自社利用ソフトウェアの当期償却額', bold: true }, { blankId: 'b1', align: 'right', bold: true }] },
-      { cells: [{ text: '市場販売目的ソフトウェアの当期償却額', bold: true }, { blankId: 'b2', align: 'right', bold: true }] },
+      { cells: [{ text: '自社利用ソフトウェアAの当期償却額', bold: true }, { blankId: 'b1', align: 'right', bold: true }] },
+      { cells: [{ text: '自社利用ソフトウェアBの当期償却額', bold: true }, { blankId: 'b2', align: 'right', bold: true }] },
       { cells: [{ text: '当期の研究開発費合計', bold: true }, { blankId: 'b3', align: 'right', bold: true }] },
     ],
     blanks: [
-      { id: 'b1', label: 'A（自社利用償却額）', prompt: '自社利用ソフトウェアの当期償却額（円）', inputType: 'number', answer: 120000, unit: '円', points: 3, explanation: '1,200,000 ÷ 5年 × 6か月 ÷ 12か月 ＝ 120,000円。' },
-      { id: 'b2', label: 'B（市場販売目的償却額）', prompt: '市場販売目的ソフトウェアの当期償却額（円）', inputType: 'number', answer: 180000, unit: '円', points: 4, explanation: '900,000 × 600個 ÷ 3,000個 ＝ 180,000円。' },
+      { id: 'b1', label: 'A（自社利用A償却額）', prompt: '自社利用ソフトウェアAの当期償却額（円）', inputType: 'number', answer: 120000, unit: '円', points: 3, explanation: '1,200,000 ÷ 5年 × 6か月 ÷ 12か月 ＝ 120,000円。' },
+      { id: 'b2', label: 'B（自社利用B償却額）', prompt: '自社利用ソフトウェアBの当期償却額（円）', inputType: 'number', answer: 180000, unit: '円', points: 4, explanation: '900,000 ÷ 5年 ＝ 180,000円（前期首から利用しているため1年分を計上）。' },
       { id: 'b3', label: 'C（研究開発費合計）', prompt: '当期の研究開発費合計（円）', inputType: 'number', answer: 400000, unit: '円', points: 3, explanation: '260,000 ＋ 140,000 ＝ 400,000円。' },
     ],
-    summary: '自社利用は期間定額法、市場販売目的は見込販売数量比率、転用不能の研究器具は研究開発費とします。',
+    summary: '自社利用ソフトウェアは利用可能期間にわたって定額法（期中開始は月割）で償却し、転用不能の研究器具は研究開発費とします。',
     explanationSteps: [
-      '自社利用：240,000円/年 × 6/12 ＝ 120,000円。',
-      '市場販売目的：900,000 × (600 / 3,000) ＝ 180,000円。',
+      '自社利用A：240,000円/年 × 6/12 ＝ 120,000円。',
+      '自社利用B：900,000 ÷ 5年 ＝ 180,000円。',
       '研究開発費：260,000 ＋ 140,000 ＝ 400,000円。',
     ],
     totalPoints: 10,
@@ -214,7 +214,7 @@ export const COMMERCIAL_Q2_MINI_TABLES_EXTRA2: TableUnit[] = [
     notes: [
       '乙社から受け入れた資産（時価）：売掛金400,000円、建物2,600,000円。',
       '乙社から引き継いだ負債（時価）：買掛金500,000円、借入金700,000円。',
-      '合併対価として当社株式（時価総額2,400,000円）を交付した。のれんは10年定額（月割）で償却する。',
+      '合併対価として当社株式（時価2,400,000円）を交付した。のれんは10年定額（月割）で償却する。',
     ],
     columns: [
       { label: '項目', align: 'left' },

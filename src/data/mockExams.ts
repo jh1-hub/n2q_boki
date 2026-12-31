@@ -70,7 +70,7 @@ export const FIXED_MOCK_EXAMS: MockExamSet[] = [
       'Q1 商業仕訳（20点）・Q2 連結精算表（20点）・Q3 製造業のP/L・B/S（20点）・Q4 工業仕訳＋等級別総合原価計算（28点）・Q5 CVP分析（12点）',
     difficultyLabel: '実戦',
     category: 'expected',
-    q1Ids: ['cm-eq-06', 'cm-ma-06', 'cm-con-06', 'cm-ppe-07', 'cm-con-07'],
+    q1Ids: ['cm-eq-06', 'cm-ma-06', 'cm-con-06', 'cm-ppe-07', 'cm-fx-07'],
     q2Id: 'q2-full-05',
     q3Id: 'q3-full-05',
     q4JournalIds: ['in-multi-06', 'in-spoil-06', 'in-std-06'],

@@ -193,7 +193,7 @@ export const JournalEditor: React.FC<Props> = ({
                 )
               }
               onChange={(e) => {
-                const raw = e.target.value.replace(/[^0-9,]/g, '');
+                const raw = e.target.value.normalize('NFKC').replace(/[^0-9,]/g, '');
                 updateLine(side, idx, { amount: raw });
               }}
               className={`w-full min-h-[34px] sm:min-h-[40px] pl-5 pr-2 font-mono tabular-nums text-right ${FONT_SIZE_INPUT[fontSize]} border focus:outline-none focus:ring-2 focus:ring-violet-600 ${
