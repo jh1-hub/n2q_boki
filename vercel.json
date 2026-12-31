@@ -1,17 +1,18 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "installCommand": "npm install",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|sw\\.js|workbox-.*\\.js|registerSW\\.js|manifest\\.webmanifest|icon\\.svg|apple-touch-icon\\.png|pwa-.*\\.png).*)",
+      "source": "/((?!assets/|sw\\.js|workbox-.*\\.js|registerSW\\.js|manifest\\.webmanifest|404\\.html|favicon\\.ico|robots\\.txt|icon\\.svg|apple-touch-icon\\.png|pwa-.*\\.png).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
     {
-      "source": "/(sw\\.js|registerSW\\.js|manifest\\.webmanifest)",
+      "source": "/(|index\\.html|sw\\.js|registerSW\\.js|manifest\\.webmanifest)",
       "headers": [
         {
           "key": "Cache-Control",

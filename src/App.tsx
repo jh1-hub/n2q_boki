@@ -9,9 +9,10 @@ import {
 import { EXAM_DURATION_SEC } from './config/examConfig';
 import { HomeView } from './components/HomeView';
 import type { ExamFinishPayload } from './components/MockExamView';
-import { OfflineIndicator } from './components/PWAControls';
+import { AppUpdateBanner, OfflineIndicator } from './components/PWAControls';
 import type { PickerFilterMode, QuestionPickerConfig } from './components/QuestionPickerView';
-import type { StudySession } from './components/StudyRunnerView';
+import { type StudySession, StudyRunnerView } from './components/StudyRunnerView';
+import { ViewErrorBoundary } from './components/ViewErrorBoundary';
 import type {
   AppSettings,
   AppView,
@@ -49,6 +50,11 @@ import {
   gradeTableUnit,
 } from './utils/scoring';
 import {
+  buildDailyFiveJournalQueue,
+  buildQuickOneQueue,
+  buildTargetedFiveQueue,
+} from './utils/studyEngine';
+import {
   computeNextReviewItem,
   getLocalDateKey,
   isDeprecatedQuestionId,
@@ -82,9 +88,6 @@ const MockExamActiveView = lazy(() =>
 );
 const MockResultView = lazy(() =>
   import('./components/MockExamView').then((m) => ({ default: m.MockResultView }))
-);
-const StudyRunnerView = lazy(() =>
-  import('./components/StudyRunnerView').then((m) => ({ default: m.StudyRunnerView }))
 );
 const TopicsView = lazy(() =>
   import('./components/TopicsView').then((m) => ({ default: m.TopicsView }))
@@ -127,18 +130,23 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    loadAllData().then((data) => {
-      if (!active) return;
-      setAttempts(data.attempts);
-      setReviewQueue(data.reviewQueue);
-      setMockExams(data.mockExams);
-      setSettings(data.settings);
-      setExamDraft(data.examDraft);
-      setDailyDraft(data.dailyDraft);
-      setStudyDraft(data.studyDraft);
-      setCardCollection(data.cardCollection);
-      setHydrated(true);
-    });
+    loadAllData()
+      .then((data) => {
+        if (!active) return;
+        setAttempts(data.attempts);
+        setReviewQueue(data.reviewQueue);
+        setMockExams(data.mockExams);
+        setSettings(data.settings);
+        setExamDraft(data.examDraft);
+        setDailyDraft(data.dailyDraft);
+        setStudyDraft(data.studyDraft);
+        setCardCollection(data.cardCollection);
+        setHydrated(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setHydrated(true);
+      });
     return () => {
       active = false;
     };
@@ -291,8 +299,7 @@ export default function App() {
   }, []);
 
   const handleStartNewDaily = useCallback(
-    async (excludeIds?: string[]) => {
-      const { buildDailyFiveJournalQueue } = await import('./utils/studyEngine');
+    (excludeIds?: string[]) => {
       const now = Date.now();
       const excludeSet = excludeIds && excludeIds.length > 0 ? new Set(excludeIds) : undefined;
       const queue = buildDailyFiveJournalQueue(attempts, reviewQueue, excludeSet);
@@ -344,8 +351,7 @@ export default function App() {
   }, [dailyDraft, handleStartNewDaily]);
 
   const handleStartQuick = useCallback(
-    async (excludeIds?: string[]) => {
-      const { buildQuickOneQueue } = await import('./utils/studyEngine');
+    (excludeIds?: string[]) => {
       const now = Date.now();
       const mode: QuickSubjectMode = settings.quickSubjectMode ?? 'auto';
       const excludeSet = excludeIds && excludeIds.length > 0 ? new Set(excludeIds) : undefined;
@@ -410,8 +416,7 @@ export default function App() {
     []
   );
 
-  const handleStartTargetedFive = useCallback(async () => {
-    const { buildTargetedFiveQueue } = await import('./utils/studyEngine');
+  const handleStartTargetedFive = useCallback(() => {
     const targeted = buildTargetedFiveQueue(attempts, reviewQueue);
     if (targeted.queue.length === 0) {
       setView('topics');
@@ -763,40 +768,79 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#F8F6F9] text-slate-900">
       <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20">
         {view === 'home' && (
-          <HomeView
-            attempts={attempts}
-            reviewQueue={reviewQueue}
-            mockExams={mockExams}
-            cardCollection={cardCollection}
-            examDate={settings.examDate ?? null}
-            hasExamDraft={examDraft !== null}
-            dailyDraft={dailyDraft}
-            studyDraft={studyDraft}
-            quickSubjectMode={settings.quickSubjectMode ?? 'auto'}
-            onChangeQuickSubjectMode={handleChangeQuickSubjectMode}
-            onChangeExamDate={handleChangeExamDate}
-            onStartQuick={() => {
-              void handleStartQuick();
-            }}
-            onStartDaily={handleStartDaily}
-            onStartNewDaily={(excludeIds) => {
-              void handleStartNewDaily(excludeIds);
-            }}
-            onStartTargetedFive={() => {
-              void handleStartTargetedFive();
-            }}
-            onStartTodayWrongReview={handleStartTodayWrongReview}
-            onStartReview={handleStartReview}
-            onResumeExam={() => setView('mock-exam')}
-            onResumeStudyDraft={handleResumeStudyDraft}
-            onDiscardStudyDraft={handleDiscardStudyDraft}
-            onOpenCards={() => navigate('cards')}
-            onNavigate={navigate}
-          />
+          <>
+            <AppUpdateBanner />
+            <HomeView
+              attempts={attempts}
+              reviewQueue={reviewQueue}
+              mockExams={mockExams}
+              cardCollection={cardCollection}
+              examDate={settings.examDate ?? null}
+              hasExamDraft={examDraft !== null}
+              dailyDraft={dailyDraft}
+              studyDraft={studyDraft}
+              quickSubjectMode={settings.quickSubjectMode ?? 'auto'}
+              onChangeQuickSubjectMode={handleChangeQuickSubjectMode}
+              onChangeExamDate={handleChangeExamDate}
+              onStartQuick={() => handleStartQuick()}
+              onStartDaily={handleStartDaily}
+              onStartNewDaily={(excludeIds) => handleStartNewDaily(excludeIds)}
+              onStartTargetedFive={handleStartTargetedFive}
+              onStartTodayWrongReview={handleStartTodayWrongReview}
+              onStartReview={handleStartReview}
+              onResumeExam={() => setView('mock-exam')}
+              onResumeStudyDraft={handleResumeStudyDraft}
+              onDiscardStudyDraft={handleDiscardStudyDraft}
+              onOpenCards={() => navigate('cards')}
+              onNavigate={navigate}
+            />
+          </>
         )}
 
         {view !== 'home' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
+          <ViewErrorBoundary
+            resetKey={view}
+            onGoHome={() => {
+              setStudyReturnView('home');
+              setView('home');
+              window.scrollTo({ top: 0 });
+            }}
+          >
+            {view === 'study' && studySession ? (
+              <StudyRunnerView
+                key={studySession.sessionKey}
+                session={studySession}
+                cardCollection={cardCollection}
+                questionFontSize={settings.questionFontSize ?? 'md'}
+                onChangeFontSize={handleChangeFontSize}
+                soundEnabled={settings.soundEnabled ?? true}
+                onToggleSound={handleToggleSound}
+                onRecordAttempt={handleRecordAttempt}
+                onAwardCard={handleAwardCard}
+                onOpenCards={() => navigate('cards')}
+                onSaveDailyDraft={handleSaveDailyDraft}
+                existingStudyDraft={studyDraft}
+                onSaveStudyDraft={handleSaveStudyDraft}
+                onRegisterExitGuard={handleRegisterStudyExitGuard}
+                onStartNewDaily={(excludeIds) => handleStartNewDaily(excludeIds)}
+                quickCorrectCount={settings.quickCorrectCount ?? 0}
+                onResetQuickCounter={handleResetQuickCounter}
+                onStartQuick={(excludeIds) => handleStartQuick(excludeIds)}
+                exitLabel={studyReturnView === 'question-picker' ? '一覧へ戻る' : undefined}
+                onExit={() => {
+                  studyExitGuardRef.current = null;
+                  const dest = studyReturnView === 'question-picker' && pickerConfig
+                    ? 'question-picker'
+                    : 'home';
+                  setStudyReturnView('home');
+                  setView(dest);
+                  window.scrollTo({ top: 0 });
+                }}
+                onFocusAmount={handleFocusAmount}
+                onOpenCalc={() => setCalcOpen(true)}
+              />
+            ) : (
+            <Suspense fallback={<ViewLoadingFallback />}>
             {view === 'cards' && (
               <CardCollectionView
                 cardCollection={cardCollection}
@@ -826,45 +870,6 @@ export default function App() {
                   window.scrollTo({ top: 0 });
                 }}
                 onSelectQuestion={handleSelectPickerQuestion}
-              />
-            )}
-
-            {view === 'study' && studySession && (
-              <StudyRunnerView
-                key={studySession.sessionKey}
-                session={studySession}
-                cardCollection={cardCollection}
-                questionFontSize={settings.questionFontSize ?? 'md'}
-                onChangeFontSize={handleChangeFontSize}
-                soundEnabled={settings.soundEnabled ?? true}
-                onToggleSound={handleToggleSound}
-                onRecordAttempt={handleRecordAttempt}
-                onAwardCard={handleAwardCard}
-                onOpenCards={() => navigate('cards')}
-                onSaveDailyDraft={handleSaveDailyDraft}
-                existingStudyDraft={studyDraft}
-                onSaveStudyDraft={handleSaveStudyDraft}
-                onRegisterExitGuard={handleRegisterStudyExitGuard}
-                onStartNewDaily={(excludeIds) => {
-                  void handleStartNewDaily(excludeIds);
-                }}
-                quickCorrectCount={settings.quickCorrectCount ?? 0}
-                onResetQuickCounter={handleResetQuickCounter}
-                onStartQuick={(excludeIds) => {
-                  void handleStartQuick(excludeIds);
-                }}
-                exitLabel={studyReturnView === 'question-picker' ? '一覧へ戻る' : undefined}
-                onExit={() => {
-                  studyExitGuardRef.current = null;
-                  const dest = studyReturnView === 'question-picker' && pickerConfig
-                    ? 'question-picker'
-                    : 'home';
-                  setStudyReturnView('home');
-                  setView(dest);
-                  window.scrollTo({ top: 0 });
-                }}
-                onFocusAmount={handleFocusAmount}
-                onOpenCalc={() => setCalcOpen(true)}
               />
             )}
 
@@ -906,6 +911,8 @@ export default function App() {
               />
             )}
           </Suspense>
+            )}
+          </ViewErrorBoundary>
         )}
       </main>
 

@@ -15,7 +15,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -59,6 +59,14 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff,woff2}'],
           navigateFallback: `${base}index.html`,
+          navigateFallbackDenylist: [
+            /^\/assets\//,
+            /\/assets\//,
+            /\/sw\.js$/,
+            /\/workbox-.*\.js$/,
+            /\/registerSW\.js$/,
+            /\/manifest\.webmanifest$/,
+          ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {

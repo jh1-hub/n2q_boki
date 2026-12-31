@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Download, WifiOff, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Download, RefreshCw, WifiOff, X } from 'lucide-react';
 import { useOfflineReadiness, useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { applyPWAUpdate, dismissPWAUpdate, subscribePWAUpdate } from '../utils/pwaUpdate';
 
 export const PWAInstallButton: React.FC<{ compact?: boolean; iconOnly?: boolean }> = ({
   compact = false,
@@ -139,4 +140,40 @@ export const OfflineReadinessText: React.FC = () => {
   if (readiness === 'checking') return <span className="text-slate-500">オフライン確認中…</span>;
   if (readiness === 'unsupported') return <span className="text-slate-500">通常ブラウザモード</span>;
   return <span className="text-slate-500">キャッシュ準備中</span>;
+};
+
+export const AppUpdateBanner: React.FC = () => {
+  const [needRefresh, setNeedRefresh] = useState(false);
+
+  useEffect(() => subscribePWAUpdate(setNeedRefresh), []);
+
+  if (!needRefresh) return null;
+
+  return (
+    <div
+      role="status"
+      className="mb-3 rounded-2xl border border-violet-200 bg-violet-50 px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+    >
+      <div className="flex items-center gap-2 min-w-0 text-xs font-medium text-violet-950">
+        <RefreshCw className="w-3.5 h-3.5 text-[#4C1D95] shrink-0" />
+        <span className="truncate">新しいバージョンがあります</span>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={dismissPWAUpdate}
+          className="min-h-[32px] px-2.5 rounded-lg text-[11px] font-medium text-violet-800 hover:bg-violet-100"
+        >
+          あとで
+        </button>
+        <button
+          type="button"
+          onClick={applyPWAUpdate}
+          className="min-h-[32px] px-3 rounded-lg bg-[#4C1D95] text-white text-[11px] font-semibold hover:bg-violet-900"
+        >
+          更新
+        </button>
+      </div>
+    </div>
+  );
 };
