@@ -149,7 +149,7 @@ export const BokiCard: React.FC<Props> = ({ card, count = 1, className = '' }) =
 
           {/* 5. Journal entry or formula example */}
           <div
-            className="rounded-lg border px-3 py-2 mb-3.5 text-[11.5px] leading-[1.55] font-mono tabular-nums text-[#1e293b]"
+            className="rounded-lg border px-3 py-2 mb-3.5 text-[11.5px] leading-[1.55] font-mono tabular-nums whitespace-pre-line text-[#1e293b]"
             style={{
               backgroundColor: card.emojiBg,
               borderColor: `${card.color}40`,
