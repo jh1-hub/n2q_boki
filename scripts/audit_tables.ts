@@ -7,11 +7,14 @@ import {
   INDUSTRIAL_CATEGORIES,
   isValidCategoryForSubject,
 } from '../src/config/examConfig';
+import { ALL_ACCOUNTS } from '../src/data/accounts';
 import { DYNAMIC_JOURNAL_TEMPLATES } from '../src/data/dynamicJournalTemplates';
 import { DYNAMIC_TABLE_TEMPLATES } from '../src/data/dynamicTableTemplates';
 import { JOURNAL_QUESTIONS } from '../src/data/journalQuestions';
 import { FIXED_MOCK_EXAMS } from '../src/data/mockExams';
 import { ALL_TABLE_UNITS } from '../src/data/tableUnits';
+
+const REGISTERED_ACCOUNTS = new Set(ALL_ACCOUNTS);
 
 interface Issue {
   id: string;
@@ -70,16 +73,34 @@ for (const q of JOURNAL_QUESTIONS) {
   if (!q.summary.trim() || q.explanationSteps.length === 0) {
     fail(q.id, 'missing-explanation', 'Missing summary or explanationSteps');
   }
+  const optionSet = new Set(q.accountOptions);
+  for (const line of [...q.debit, ...q.credit]) {
+    if (!REGISTERED_ACCOUNTS.has(line.account)) {
+      fail(q.id, 'unregistered-account', `Answer account "${line.account}" is missing from src/data/accounts.ts`);
+    }
+    if (!optionSet.has(line.account)) {
+      fail(q.id, 'missing-option', `Answer account "${line.account}" is missing from accountOptions`);
+    }
+  }
+  for (const opt of q.accountOptions) {
+    if (!REGISTERED_ACCOUNTS.has(opt)) {
+      fail(q.id, 'unregistered-option', `accountOptions entry "${opt}" is missing from src/data/accounts.ts`);
+    }
+  }
   const textBlob = [
     q.prompt,
     q.summary,
     ...q.explanationSteps,
     ...q.debit.map((l) => l.account),
     ...q.credit.map((l) => l.account),
+    ...q.accountOptions,
   ].join(' ');
   const hit = containsForbiddenBillTerm(textBlob);
   if (hit) {
     fail(q.id, 'forbidden-bill-term', `Contains 2027-excluded hand bill term: "${hit}"`);
+  }
+  if (textBlob.includes('小切手')) {
+    warn(q.id, 'paper-check-term', 'Mentions 小切手 (verify 2027 syllabus compatibility)');
   }
 }
 
@@ -226,6 +247,14 @@ console.log(
 );
 
 for (const subject of ['商業簿記', '工業簿記'] as const) {
+  console.log(`\n[${subject} カテゴリ別件数]`);
+  for (const cat of CATEGORIES_BY_SUBJECT[subject]) {
+    const jCnt = JOURNAL_QUESTIONS.filter((q) => q.subject === subject && q.category === cat).length;
+    const tCnt = ALL_TABLE_UNITS.filter((u) => u.subject === subject && u.category === cat).length;
+    if (jCnt + tCnt > 0) {
+      console.log(`  - ${cat}: 仕訳${jCnt} / 表${tCnt} (計${jCnt + tCnt})`);
+    }
+  }
   const emptyCats = CATEGORIES_BY_SUBJECT[subject].filter((cat) => {
     const jCnt = JOURNAL_QUESTIONS.filter((q) => q.subject === subject && q.category === cat).length;
     const tCnt = ALL_TABLE_UNITS.filter((u) => u.subject === subject && u.category === cat).length;

@@ -1,4 +1,8 @@
 import type { SectionType, SubjectType, TableUnit } from '../types';
+import {
+  COMMERCIAL_Q2_MINI_TABLES,
+  COMMERCIAL_Q3_MINI_TABLES,
+} from './commercial/miniTables';
 import { resolveDynamicTableUnit } from './dynamicTableTemplates';
 
 /**
@@ -13,8 +17,8 @@ export const Q3_FULL_SETS: TableUnit[] = [];
 export const Q4_FULL_SETS: TableUnit[] = [];
 export const Q5_FULL_SETS: TableUnit[] = [];
 
-export const Q2_MINI_QUESTIONS: TableUnit[] = [];
-export const Q3_MINI_QUESTIONS: TableUnit[] = [];
+export const Q2_MINI_QUESTIONS: TableUnit[] = [...COMMERCIAL_Q2_MINI_TABLES];
+export const Q3_MINI_QUESTIONS: TableUnit[] = [...COMMERCIAL_Q3_MINI_TABLES];
 export const Q4_MINI_QUESTIONS: TableUnit[] = [];
 export const Q5_MINI_QUESTIONS: TableUnit[] = [];
 
