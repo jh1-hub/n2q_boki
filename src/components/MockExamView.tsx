@@ -558,25 +558,37 @@ export const MockExamActiveView: React.FC<{
         )}
 
         {sectionTab === 'q2' && q2Unit && (
-          <TableUnitView
-            unit={q2Unit}
-            answer={draft.q2Answer}
-            onChange={(ans) => onSaveDraft({ ...draft, q2Answer: ans })}
-            mode="exam"
-            fontSize={questionFontSize}
-            onFocusAmount={onFocusAmount}
-          />
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-1.5">
+              <h2 className="text-base font-bold text-slate-900">{q2Unit.title}</h2>
+              <p className="text-sm font-medium text-slate-800 leading-relaxed">{q2Unit.prompt}</p>
+            </div>
+            <TableUnitView
+              unit={q2Unit}
+              answer={draft.q2Answer}
+              onChange={(ans) => onSaveDraft({ ...draft, q2Answer: ans })}
+              mode="exam"
+              fontSize={questionFontSize}
+              onFocusAmount={onFocusAmount}
+            />
+          </div>
         )}
 
         {sectionTab === 'q3' && q3Unit && (
-          <TableUnitView
-            unit={q3Unit}
-            answer={draft.q3Answer}
-            onChange={(ans) => onSaveDraft({ ...draft, q3Answer: ans })}
-            mode="exam"
-            fontSize={questionFontSize}
-            onFocusAmount={onFocusAmount}
-          />
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-1.5">
+              <h2 className="text-base font-bold text-slate-900">{q3Unit.title}</h2>
+              <p className="text-sm font-medium text-slate-800 leading-relaxed">{q3Unit.prompt}</p>
+            </div>
+            <TableUnitView
+              unit={q3Unit}
+              answer={draft.q3Answer}
+              onChange={(ans) => onSaveDraft({ ...draft, q3Answer: ans })}
+              mode="exam"
+              fontSize={questionFontSize}
+              onFocusAmount={onFocusAmount}
+            />
+          </div>
         )}
 
         {sectionTab === 'q4' && (
@@ -626,27 +638,39 @@ export const MockExamActiveView: React.FC<{
               </div>
             )}
             {q4Unit && (
-              <TableUnitView
-                unit={q4Unit}
-                answer={draft.q4TableAnswer}
-                onChange={(ans) => onSaveDraft({ ...draft, q4TableAnswer: ans })}
-                mode="exam"
-                fontSize={questionFontSize}
-                onFocusAmount={onFocusAmount}
-              />
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-1.5">
+                  <h2 className="text-base font-bold text-slate-900">{q4Unit.title}</h2>
+                  <p className="text-sm font-medium text-slate-800 leading-relaxed">{q4Unit.prompt}</p>
+                </div>
+                <TableUnitView
+                  unit={q4Unit}
+                  answer={draft.q4TableAnswer}
+                  onChange={(ans) => onSaveDraft({ ...draft, q4TableAnswer: ans })}
+                  mode="exam"
+                  fontSize={questionFontSize}
+                  onFocusAmount={onFocusAmount}
+                />
+              </div>
             )}
           </div>
         )}
 
         {sectionTab === 'q5' && q5Unit && (
-          <TableUnitView
-            unit={q5Unit}
-            answer={draft.q5Answer}
-            onChange={(ans) => onSaveDraft({ ...draft, q5Answer: ans })}
-            mode="exam"
-            fontSize={questionFontSize}
-            onFocusAmount={onFocusAmount}
-          />
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-1.5">
+              <h2 className="text-base font-bold text-slate-900">{q5Unit.title}</h2>
+              <p className="text-sm font-medium text-slate-800 leading-relaxed">{q5Unit.prompt}</p>
+            </div>
+            <TableUnitView
+              unit={q5Unit}
+              answer={draft.q5Answer}
+              onChange={(ans) => onSaveDraft({ ...draft, q5Answer: ans })}
+              mode="exam"
+              fontSize={questionFontSize}
+              onFocusAmount={onFocusAmount}
+            />
+          </div>
         )}
 
         {sectionTab === 'overview' && (

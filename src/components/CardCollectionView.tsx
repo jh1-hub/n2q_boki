@@ -168,8 +168,8 @@ export const CardCollectionView: React.FC<Props> = ({ cardCollection, onBack }) 
           </div>
         </div>
 
-        {/* 9 tactile category filter tabs with inline fill bar */}
-        <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-1.5">
+        {/* 7 tactile category filter tabs with inline fill bar */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
           {categoryStats.map((cat) => {
             const isActive = selectedCategory === cat.key;
             const isComplete = cat.owned === cat.total && cat.total > 0;
@@ -300,7 +300,7 @@ export const CardCollectionView: React.FC<Props> = ({ cardCollection, onBack }) 
                         className="w-2.5 h-1 rounded-full shrink-0 opacity-60"
                         style={{ backgroundColor: card.color }}
                       />
-                      {card.categoryLabel.replace('勘定科目・', '')}
+                      {card.categoryLabel}
                     </span>
                     <Lock className="w-3 h-3 text-slate-500 shrink-0" />
                   </div>
@@ -337,7 +337,7 @@ export const CardCollectionView: React.FC<Props> = ({ cardCollection, onBack }) 
                   <div className="relative p-2.5 flex-1 flex flex-col justify-between gap-2">
                     <div className="flex items-center justify-between gap-1 text-[10px] leading-none">
                       <span className="font-bold truncate" style={{ color: card.color }}>
-                        {card.categoryLabel.replace('勘定科目・', '')}
+                        {card.categoryLabel}
                       </span>
                       <span
                         className="font-mono tabular-nums text-[9px] tracking-tighter shrink-0"

@@ -501,6 +501,56 @@ function testQuickOne(): number {
   return errors;
 }
 
+function testStage4Fixes(): number {
+  let errors = 0;
+  console.log('\n=== 段階4修正チェック（模試prompt / Q3空欄・ネタバレ防止） ===');
+  const mock01 = FIXED_MOCK_EXAMS.find((m) => m.id === 'mock-01');
+  const mock02 = FIXED_MOCK_EXAMS.find((m) => m.id === 'mock-02');
+  const q2m2 = mock02 ? resolveTableUnit(mock02.q2Id) : undefined;
+  const q4m1 = mock01 ? resolveTableUnit(mock01.q4TableId) : undefined;
+  if (!q2m2 || !q2m2.prompt.includes('1,200,000円') || !q2m2.prompt.includes('80%')) {
+    console.error(`[FAIL:fix1] mock-02 Q2 prompt missing 1,200,000円 or 80%: "${q2m2?.prompt}"`);
+    errors++;
+  } else {
+    console.log(`  [OK] mock-02 第2問 prompt: ${q2m2.title} / ${q2m2.prompt}`);
+  }
+  if (!q4m1 || !q4m1.prompt.includes('始点') || !q4m1.prompt.includes('終点')) {
+    console.error(`[FAIL:fix1] mock-01 Q4 prompt missing 始点 or 終点: "${q4m1?.prompt}"`);
+    errors++;
+  } else {
+    console.log(`  [OK] mock-01 第4問 prompt: ${q4m1.title} / ${q4m1.prompt}`);
+  }
+
+  const q3_02 = resolveTableUnit('q3-full-02');
+  const q3_02_b2 = q3_02?.blanks.find((b) => b.id === 'b2');
+  const notesBlob = (q3_02?.notes ?? []).join(' ');
+  if (!q3_02_b2 || q3_02_b2.answer !== 615000 || notesBlob.includes('615,000')) {
+    console.error(`[FAIL:fix2] q3-full-02 b2 answer=${q3_02_b2?.answer}, notesLeak=${notesBlob.includes('615,000')}`);
+    errors++;
+  } else {
+    console.log(`  [OK] q3-full-02 商品: 正解 ${q3_02_b2.answer.toLocaleString()}円（資料への金額記載なし）`);
+  }
+
+  const q3_01 = resolveTableUnit('q3-full-01');
+  const q3_01_b2 = q3_01?.blanks.find((b) => b.id === 'b2');
+  const grossRow = q3_01?.rows.find((r) => r.cells.some((c) => c.text === '売上総利益'));
+  const grossValCell = grossRow?.cells[1];
+  if (
+    !q3_01_b2 ||
+    q3_01_b2.answer !== 2694000 ||
+    q3_01_b2.points !== 3 ||
+    !grossValCell ||
+    grossValCell.blankId ||
+    /[0-9]/.test(grossValCell.text ?? '')
+  ) {
+    console.error(`[FAIL:fix3] q3-full-01 check failed`, { b2: q3_01_b2, grossValCell });
+    errors++;
+  } else {
+    console.log(`  [OK] q3-full-01 売上総利益非表示・販管費空欄: 正解 ${q3_01_b2.answer.toLocaleString()}円（${q3_01_b2.points}点）`);
+  }
+  return errors;
+}
+
 function main() {
   let errors = 0;
   errors += runDailySimulation(30, 0.7, 20270401, '30日シミュレーション');
@@ -509,6 +559,7 @@ function main() {
   console.log('=== 決算整理前残高試算表 貸借一致チェック ===');
   errors += testPreTrialBalanceSums();
   errors += testMockExamsGrading();
+  errors += testStage4Fixes();
   errors += testQuickOne();
 
   if (errors > 0) {

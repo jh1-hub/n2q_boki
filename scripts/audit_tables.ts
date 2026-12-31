@@ -8,6 +8,7 @@ import {
   isValidCategoryForSubject,
 } from '../src/config/examConfig';
 import { ALL_ACCOUNTS } from '../src/data/accounts';
+import { CARD_CATALOG, CARD_CATEGORIES } from '../src/data/cardCatalog';
 import { DYNAMIC_JOURNAL_TEMPLATES } from '../src/data/dynamicJournalTemplates';
 import { DYNAMIC_TABLE_TEMPLATES } from '../src/data/dynamicTableTemplates';
 import { JOURNAL_QUESTIONS } from '../src/data/journalQuestions';
@@ -234,14 +235,46 @@ for (const set of FIXED_MOCK_EXAMS) {
   }
 }
 
+// 7b. Card catalog audit (7 categories, >=8 cards each, required fields, forbidden/excluded terms)
+if (CARD_CATEGORIES.length !== 7) {
+  fail('cards', 'card-category-count', `Expected 7 categories, got ${CARD_CATEGORIES.length}`);
+}
+for (const cat of CARD_CATEGORIES) {
+  const catCards = CARD_CATALOG.filter((c) => c.category === cat.key);
+  if (catCards.length < 8) {
+    fail(cat.key, 'card-category-min', `Category "${cat.fullLabel}" has ${catCards.length} cards (< 8)`);
+  }
+  if (cat.total !== catCards.length) {
+    fail(cat.key, 'card-category-total-sync', `Category "${cat.fullLabel}" meta.total=${cat.total} !== actual=${catCards.length}`);
+  }
+}
+for (const card of CARD_CATALOG) {
+  registerId(card.id, 'card');
+  if (!card.name.trim() || !card.emoji.trim() || !card.description.trim() || !card.example.trim() || !card.flavor.trim()) {
+    fail(card.id, 'card-missing-field', 'Missing required field (name/emoji/description/example/flavor)');
+  }
+  const blob = `${card.name} ${card.description} ${card.example} ${card.flavor}`;
+  const hit = containsForbiddenBillTerm(blob);
+  if (hit) {
+    fail(card.id, 'card-forbidden-bill-term', `Contains 2027-excluded hand bill term: "${hit}"`);
+  }
+  if (blob.includes('負ののれん') || blob.includes('内部利益')) {
+    fail(card.id, 'card-excluded-term', `Contains excluded term (負ののれん / 内部利益)`);
+  }
+}
+
 // 8. Category count summary report
 console.log('=== BOKI 2 Content Audit ===');
 console.log(
   `Config total: ${configSum}pt (Q1:${EXAM_SECTIONS.q1.maxPoints} Q2:${EXAM_SECTIONS.q2.maxPoints} Q3:${EXAM_SECTIONS.q3.maxPoints} Q4:${EXAM_SECTIONS.q4.maxPoints} Q5:${EXAM_SECTIONS.q5.maxPoints})`
 );
 console.log(
-  `Loaded: Journals=${JOURNAL_QUESTIONS.length}, DynamicJournals=${DYNAMIC_JOURNAL_TEMPLATES.length}, Tables=${ALL_TABLE_UNITS.length}, DynamicTables=${DYNAMIC_TABLE_TEMPLATES.length}, MockExams=${FIXED_MOCK_EXAMS.length}`
+  `Loaded: Journals=${JOURNAL_QUESTIONS.length}, DynamicJournals=${DYNAMIC_JOURNAL_TEMPLATES.length}, Tables=${ALL_TABLE_UNITS.length}, DynamicTables=${DYNAMIC_TABLE_TEMPLATES.length}, MockExams=${FIXED_MOCK_EXAMS.length}, Cards=${CARD_CATALOG.length}`
 );
+console.log('\n[カードコレクション 分類別枚数]');
+for (const cat of CARD_CATEGORIES) {
+  console.log(`  - ${cat.fullLabel} (${cat.key}): ${cat.total}枚`);
+}
 console.log(
   `Categories defined: 商業簿記=${COMMERCIAL_CATEGORIES.length}, 工業簿記=${INDUSTRIAL_CATEGORIES.length}`
 );

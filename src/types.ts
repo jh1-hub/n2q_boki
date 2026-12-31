@@ -188,14 +188,12 @@ export interface AppSettings {
 
 export type CardCategory =
   | 'asset'
-  | 'liability'
-  | 'equity'
-  | 'revenue'
-  | 'expense'
-  | 'other'
-  | 'book'
-  | 'closing'
-  | 'voucher';
+  | 'liability_equity'
+  | 'revenue_expense'
+  | 'consolidation_tax'
+  | 'cost_element'
+  | 'costing_method'
+  | 'variance_analysis';
 
 export interface CardDefinition {
   id: string;
@@ -204,6 +202,7 @@ export interface CardDefinition {
   name: string;
   emoji: string;
   description: string;
+  example: string;
   flavor: string;
   color: string;
   emojiBg: string;

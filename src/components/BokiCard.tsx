@@ -143,13 +143,24 @@ export const BokiCard: React.FC<Props> = ({ card, count = 1, className = '' }) =
           </div>
 
           {/* 4. Normal description text */}
-          <p className="text-[15px] leading-[1.7] my-[17px] text-[#1a2533] font-medium">
+          <p className="text-[14.5px] leading-[1.65] mt-4 mb-3 text-[#1a2533] font-medium">
             {card.description}
           </p>
 
-          {/* 5 & 6. Thin engraved divider + no-heading italic flavor text */}
+          {/* 5. Journal entry or formula example */}
+          <div
+            className="rounded-lg border px-3 py-2 mb-3.5 text-[11.5px] leading-[1.55] font-mono tabular-nums text-[#1e293b]"
+            style={{
+              backgroundColor: card.emojiBg,
+              borderColor: `${card.color}40`,
+            }}
+          >
+            {card.example}
+          </div>
+
+          {/* 6. Thin engraved divider + no-heading italic flavor text */}
           <p
-            className="border-t pt-3.5 m-0 text-[#455366] text-[13px] leading-[1.7] italic"
+            className="border-t pt-3 m-0 text-[#455366] text-[12.5px] leading-[1.65] italic"
             style={{ borderColor: `${card.color}42` }}
           >
             {card.flavor}
