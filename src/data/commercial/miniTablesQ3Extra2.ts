@@ -16,7 +16,7 @@ export const COMMERCIAL_Q3_MINI_TABLES_EXTRA2: TableUnit[] = [
     difficulty: 'standard',
     isFullSet: false,
     title: 'リースの決算整理（使用権資産・負債）',
-    prompt: '当期首に締結した所有権移転外リース契約について、第1期末の各金額（A〜C）を入力しなさい。',
+    prompt: '当期首に締結したリース契約（所有権移転なし・購入オプションなし）について、第1期末の各金額（A〜C）を入力しなさい。',
     notes: [
       '契約開始時の使用権資産・リース負債：1,500,000円。',
       'リース期間5年、経済的耐用年数8年、残存価額ゼロ、定額法で償却する。',
@@ -32,11 +32,11 @@ export const COMMERCIAL_Q3_MINI_TABLES_EXTRA2: TableUnit[] = [
       { cells: [{ text: '第1期末のリース負債残高', bold: true }, { blankId: 'b3', align: 'right', bold: true }] },
     ],
     blanks: [
-      { id: 'b1', label: 'A（減価償却費）', prompt: '使用権資産の当期減価償却費（円）', inputType: 'number', answer: 300000, unit: '円', points: 3, explanation: '所有権移転外のためリース期間5年で償却：1,500,000 ÷ 5 ＝ 300,000円。' },
+      { id: 'b1', label: 'A（減価償却費）', prompt: '使用権資産の当期減価償却費（円）', inputType: 'number', answer: 300000, unit: '円', points: 3, explanation: '所有権移転・購入オプションがないためリース期間5年で償却：1,500,000 ÷ 5 ＝ 300,000円。' },
       { id: 'b2', label: 'B（支払利息）', prompt: '第1期の支払利息（円）', inputType: 'number', answer: 60000, unit: '円', points: 3, explanation: '1,500,000 × 4% ＝ 60,000円。' },
       { id: 'b3', label: 'C（期末リース負債）', prompt: '第1期末のリース負債残高（円）', inputType: 'number', answer: 1220000, unit: '円', points: 4, explanation: '元本返済＝340,000 − 60,000 ＝ 280,000円。期末残高＝1,500,000 − 280,000 ＝ 1,220,000円。' },
     ],
-    summary: '所有権移転外リースはリース期間で償却し、リース料から利息を除いた元本部分を負債残高から減額します。',
+    summary: '所有権移転・購入オプションがない使用権資産はリース期間で償却し、リース料から利息を除いた元本部分を負債残高から減額します。',
     explanationSteps: [
       '使用権資産の償却費：1,500,000 ÷ 5年 ＝ 300,000円。',
       '支払利息：1,500,000 × 4% ＝ 60,000円。',
