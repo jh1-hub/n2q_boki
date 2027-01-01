@@ -236,12 +236,12 @@ export const INDUSTRIAL_JOURNAL_EXTRA3: JournalQuestion[] = [
     difficulty: 'standard',
     prompt:
       '月末の実地棚卸において、盗難等による異常な材料棚卸減耗90,000円が判明した（非原価項目として処理する）。',
-    debit: [{ account: '棚卸減耗費', amount: 90000 }],
+    debit: [{ account: '棚卸減耗損', amount: 90000 }],
     credit: [{ account: '材料', amount: 90000 }],
-    accountOptions: ['棚卸減耗費', '製造間接費', '材料', '仕掛品', '売上原価', '雑損'],
-    summary: '異常な材料棚卸減耗は原価性がないため製造間接費に入れず、直接「棚卸減耗費」とする。',
+    accountOptions: ['棚卸減耗損', '製造間接費', '材料', '仕掛品', '売上原価', '雑損'],
+    summary: '異常な材料棚卸減耗は原価性がないため製造間接費に入れず、直接「棚卸減耗損」とする。',
     explanationSteps: [
-      '正常な減耗は製造間接費へ、異常な減耗は非原価項目として「棚卸減耗費」へ直接振り替えます。',
+      '正常な減耗は製造間接費へ、異常な減耗は非原価項目として「棚卸減耗損」へ直接振り替えます。',
     ],
     points: 4,
   },

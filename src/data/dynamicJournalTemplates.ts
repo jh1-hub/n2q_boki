@@ -105,7 +105,7 @@ export const DYNAMIC_JOURNAL_TEMPLATES: DynamicJournalTemplate[] = [
         prompt: `決算日において、外貨建売掛金${usd.toLocaleString()}ドル（取引日レート1ドル＝${baseRate}円）を決算日レート1ドル＝${endRate}円で換算する。`,
         debit: [{ account: isGain ? '売掛金' : '為替差損', amount: gainLoss }],
         credit: [{ account: isGain ? '為替差益' : '売掛金', amount: gainLoss }],
-        accountOptions: ['売掛金', '外貨建売掛金', '為替差益', '為替差損', '買掛金', '売上'],
+        accountOptions: ['売掛金', '買掛金', '為替差益', '為替差損', '売上', '現金'],
         summary: '売掛金の円換算額が増えれば為替差益、減れば為替差損を計上する。',
         explanationSteps: [
           `取引日換算：${usd.toLocaleString()}ドル × ${baseRate}円 ＝ ${(usd * baseRate).toLocaleString()}円。`,

@@ -370,6 +370,7 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
           `直接原価計算の営業利益：${directProfit.toLocaleString()}円。`,
           `当期の固定製造原価発生額：${fixedOH.toLocaleString()}円、当期生産量：${prodQty.toLocaleString()}個、当期販売量：${salesQty.toLocaleString()}個。`,
           `期首製品数量：${begQty.toLocaleString()}個。`,
+          '期首製品の固定製造原価単価は当期と同じとする。',
         ],
         columns: [
           { label: '項目', align: 'left' },
