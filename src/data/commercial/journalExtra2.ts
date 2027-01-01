@@ -289,7 +289,7 @@ export const COMMERCIAL_JOURNAL_EXTRA2: JournalQuestion[] = [
       '借入金',
       '為替差益',
       '為替差損',
-      '外貨建買掛金',
+      '買掛金',
       '外貨預金',
       '支払利息',
     ],
@@ -385,7 +385,7 @@ export const COMMERCIAL_JOURNAL_EXTRA2: JournalQuestion[] = [
       'のれん',
       '買掛金',
       '普通預金',
-      '事業譲渡益',
+      '未払金',
     ],
     summary: '事業の譲受側では受け入れた資産・負債を時価で計上し、支払対価との差額をのれんとする。',
     explanationSteps: [

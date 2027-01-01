@@ -284,7 +284,11 @@ export const JournalMemoPad: React.FC<Props> = ({ examMode = false }) => {
         <textarea
           value={memoText}
           onChange={(e) => setMemoText(e.target.value)}
-          placeholder="計算式・T勘定・月割メモなど（回答後に自動消去）"
+          placeholder={
+            examMode
+              ? '計算式・T勘定・月割メモなど（試験終了後に自動消去）'
+              : '計算式・T勘定・月割メモなど（回答後に自動消去）'
+          }
           aria-label="仕訳用テキストメモ"
           className={`w-full resize-none bg-transparent px-3 py-2 text-xs sm:text-sm font-mono leading-relaxed text-slate-800 placeholder:text-slate-400 focus:outline-none ${
             expanded ? 'h-[240px] sm:h-[280px]' : 'h-[116px] sm:h-[136px]'
@@ -310,7 +314,9 @@ export const JournalMemoPad: React.FC<Props> = ({ examMode = false }) => {
           />
           {strokeCount === 0 && (
             <p className="pointer-events-none select-none absolute inset-0 flex items-center justify-center text-[11px] text-slate-400">
-              指やマウスで自由にメモできます（回答後に自動消去）
+              {examMode
+                ? '指やマウスで自由にメモできます（試験終了後に自動消去）'
+                : '指やマウスで自由にメモできます（回答後に自動消去）'}
             </p>
           )}
         </div>

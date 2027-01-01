@@ -329,7 +329,7 @@ export const COMMERCIAL_JOURNAL_PART3: JournalQuestion[] = [
       { account: '買掛金', amount: 500000 },
       { account: '資本金', amount: 1100000 },
     ],
-    accountOptions: ['建物', 'のれん', '負ののれん発生益', '買掛金', '資本金', '資本準備金'],
+    accountOptions: ['建物', 'のれん', '支払手数料', '買掛金', '資本金', '資本準備金'],
     summary: '交付株式の時価が受け入れた純資産の時価を上回る差額を「のれん」として資産計上する。',
     explanationSteps: [
       '受け入れた純資産の時価：資産 1,400,000円 − 負債 500,000円 ＝ 900,000円。',
@@ -351,7 +351,7 @@ export const COMMERCIAL_JOURNAL_PART3: JournalQuestion[] = [
       '当社は丙社を吸収合併するにあたり、仲介会社への手数料および弁護士報酬120,000円を普通預金から支払った。取得関連費用の仕訳を行いなさい。',
     debit: [{ account: '支払手数料', amount: 120000 }],
     credit: [{ account: '普通預金', amount: 120000 }],
-    accountOptions: ['支払手数料', '普通預金', 'のれん', 'のれん償却', '子会社株式', '事業譲渡損'],
+    accountOptions: ['支払手数料', '普通預金', 'のれん', 'のれん償却', '子会社株式', '未払金'],
     summary: '吸収合併に伴う仲介手数料などの取得関連費用は、のれんに含めず発生時の費用（支払手数料等）として処理する。',
     explanationSteps: [
       '取得関連費用（仲介手数料・弁護士報酬・デューデリジェンス費用など）は取得原価に含めません。',
@@ -379,7 +379,7 @@ export const COMMERCIAL_JOURNAL_PART3: JournalQuestion[] = [
       { account: '買掛金', amount: 200000 },
       { account: '普通預金', amount: 750000 },
     ],
-    accountOptions: ['売掛金', '備品', 'のれん', '買掛金', '普通預金', '事業譲渡益'],
+    accountOptions: ['売掛金', '備品', 'のれん', '買掛金', '普通預金', '未払金'],
     summary: '事業譲受側では受入資産・負債を時価で計上し、支払額との差額を「のれん」とする。',
     explanationSteps: [
       '受入純資産：300,000円 ＋ 500,000円 − 200,000円 ＝ 600,000円。',
@@ -430,7 +430,7 @@ export const COMMERCIAL_JOURNAL_PART3: JournalQuestion[] = [
       '前期の吸収合併で計上したのれん1,000,000円（償却期間10年、定額法・直接控除方式）について、決算日に当期分の償却仕訳を行いなさい。',
     debit: [{ account: 'のれん償却', amount: 100000 }],
     credit: [{ account: 'のれん', amount: 100000 }],
-    accountOptions: ['のれん償却', 'のれん', '減価償却費', '負ののれん発生益', 'ソフトウェア償却', '研究開発費'],
+    accountOptions: ['のれん償却', 'のれん', '減価償却費', '特許権償却', 'ソフトウェア償却', '研究開発費'],
     summary: 'のれんは定額法で20年以内に償却し、直接控除方式で貸方「のれん」を減額する。',
     explanationSteps: [
       '年間償却額：1,000,000円 ÷ 10年 ＝ 100,000円。',
@@ -585,7 +585,7 @@ export const COMMERCIAL_JOURNAL_PART3: JournalQuestion[] = [
       'のれん',
       '子会社株式',
       '非支配株主持分',
-      '負ののれん発生益',
+      'のれん償却',
     ],
     summary: 'S社純資産を全額消去し、親会社持分との差額をのれん、20%分を非支配株主持分とする。',
     explanationSteps: [

@@ -407,7 +407,7 @@ export const COMMERCIAL_JOURNAL_EXTRA: JournalQuestion[] = [
       '借入金',
       '資本金',
       '資本準備金',
-      '事業譲渡益',
+      '未払金',
     ],
     summary: '受け入れた資産・負債は時価で計上し、交付株式の時価との差額（超過額）をのれんとする。',
     explanationSteps: [

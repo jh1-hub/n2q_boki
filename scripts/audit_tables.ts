@@ -63,7 +63,21 @@ const FORBIDDEN_OUT_OF_SCOPE_TERMS = [
   '経済的発注量',
   '負ののれん',
   '自己株式',
+  '事業譲渡益',
+  '事業譲渡損',
 ] as const;
+
+const FORBIDDEN_ACCOUNT_NAMES = new Set<string>([
+  '外貨建売掛金',
+  '外貨建買掛金',
+  '事業譲渡益',
+  '事業譲渡損',
+  '負ののれん発生益',
+  '繰延内部利益',
+  '繰延内部利益戻入',
+  '繰延内部利益繰入',
+  '株式交付費償却',
+]);
 
 function containsForbiddenBillTerm(text: string): string | null {
   for (const term of FORBIDDEN_HAND_BILL_TERMS) {
@@ -152,11 +166,14 @@ for (const q of JOURNAL_QUESTIONS) {
   if (scopeHit) {
     fail(q.id, 'out-of-scope-term', `Contains 2027 Level-2 out-of-scope term: "${scopeHit}"`);
   }
-  const optionScopeHit = containsOutOfScopeTerm(
-    q.accountOptions.filter((o) => o !== '負ののれん発生益').join(' ')
-  );
+  const optionScopeHit = containsOutOfScopeTerm(q.accountOptions.join(' '));
   if (optionScopeHit) {
     fail(q.id, 'out-of-scope-option', `accountOptions contains out-of-scope term: "${optionScopeHit}"`);
+  }
+  for (const opt of q.accountOptions) {
+    if (FORBIDDEN_ACCOUNT_NAMES.has(opt)) {
+      fail(q.id, 'forbidden-option-account', `accountOptions contains forbidden account: "${opt}"`);
+    }
   }
   if (textBlob.includes('小切手')) {
     warn(q.id, 'paper-check-term', 'Mentions 小切手 (verify 2027 syllabus compatibility)');
@@ -174,6 +191,50 @@ for (const tpl of DYNAMIC_JOURNAL_TEMPLATES) {
   }
   if (!isValidCategoryForSubject(tpl.subject, tpl.category)) {
     fail(tpl.id, 'invalid-category', `${tpl.subject} / "${tpl.category}" is not in examConfig`);
+  }
+}
+
+// 3b. Account picker registry (accounts.ts) forbidden/out-of-scope check
+for (const acc of ALL_ACCOUNTS) {
+  const billHit = containsForbiddenBillTerm(acc);
+  if (billHit) {
+    fail(`account:${acc}`, 'account-forbidden-bill-term', `Contains 2027-excluded hand bill term: "${billHit}"`);
+  }
+  const scopeHit = containsOutOfScopeTerm(acc);
+  if (scopeHit) {
+    fail(`account:${acc}`, 'account-out-of-scope-term', `Contains 2027 Level-2 out-of-scope term: "${scopeHit}"`);
+  }
+  if (FORBIDDEN_ACCOUNT_NAMES.has(acc)) {
+    fail(`account:${acc}`, 'account-forbidden-name', `accounts.ts contains excluded/deprecated account: "${acc}"`);
+  }
+}
+
+// 3c. Dynamic table templates sanity check (across multiple fixed seeds)
+for (const tpl of DYNAMIC_TABLE_TEMPLATES) {
+  registerId(tpl.id, 'dynamic-table-template');
+  if (!isValidCategoryForSubject(tpl.subject, tpl.category)) {
+    fail(tpl.id, 'invalid-category', `${tpl.subject} / "${tpl.category}" is not in examConfig`);
+  }
+  for (const seedVal of [0, 0.35, 0.5, 0.99]) {
+    const sample = tpl.generate(() => seedVal, `${tpl.id}~audit${seedVal}`);
+    const blankSum = sample.blanks.reduce((s, b) => s + b.points, 0);
+    if (blankSum !== sample.totalPoints) {
+      fail(tpl.id, 'dynamic-table-points', `Seed ${seedVal}: blankSum=${blankSum} !== totalPoints=${sample.totalPoints}`);
+    }
+    for (const b of sample.blanks) {
+      if (typeof b.answer === 'number' && !Number.isInteger(b.answer)) {
+        fail(tpl.id, 'dynamic-table-non-int', `Seed ${seedVal}: blank ${b.id} answer=${b.answer} is not an integer`);
+      }
+    }
+    const blob = [sample.title, sample.topic, sample.prompt, ...(sample.notes ?? []), sample.summary, ...sample.explanationSteps].join(' ');
+    const billHit = containsForbiddenBillTerm(blob);
+    if (billHit) {
+      fail(tpl.id, 'dynamic-table-forbidden-bill', `Seed ${seedVal}: contains "${billHit}"`);
+    }
+    const scopeHit = containsOutOfScopeTerm(blob);
+    if (scopeHit) {
+      fail(tpl.id, 'dynamic-table-out-of-scope', `Seed ${seedVal}: contains "${scopeHit}"`);
+    }
   }
 }
 
@@ -304,15 +365,7 @@ for (const unit of ALL_TABLE_UNITS) {
   }
 }
 
-// 5. Dynamic table templates sanity check
-for (const tpl of DYNAMIC_TABLE_TEMPLATES) {
-  registerId(tpl.id, 'dynamic-table-template');
-  const sample = tpl.generate(() => 0.5, `${tpl.id}~audit`);
-  const pSum = sample.blanks.reduce((s, b) => s + b.points, 0);
-  if (pSum !== sample.totalPoints) {
-    fail(tpl.id, 'dynamic-table-points', `Sample sum=${pSum} !== totalPoints=${sample.totalPoints}`);
-  }
-}
+// 5. (Dynamic table templates audited in section 3c across multiple seeds)
 
 // 6. Exam config total points sanity check
 const configSum = Object.values(EXAM_SECTIONS).reduce((s, c) => s + c.maxPoints, 0);

@@ -66,6 +66,7 @@ const INITIAL_CALC_STATE: CalcState = {
   pendingOp: null,
   resetOnNextDigit: false,
   memory: 0,
+  grandTotal: 0,
   expression: '',
   sizeMode: 'normal',
   dockSide: 'right',

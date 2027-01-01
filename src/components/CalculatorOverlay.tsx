@@ -63,6 +63,7 @@ export const INITIAL_CALC_STATE: CalcState = {
   pendingOp: null,
   resetOnNextDigit: false,
   memory: 0,
+  grandTotal: 0,
   expression: '',
   sizeMode: 'normal',
   dockSide: 'right',
@@ -215,6 +216,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
         accumulator: null,
         pendingOp: null,
         resetOnNextDigit: true,
+        grandTotal: roundCalc((prev.grandTotal ?? 0) + res),
         expression: `${formatDisplay(String(prev.accumulator))} ${prev.pendingOp} ${formatDisplay(String(current))} =`,
       };
     });
@@ -255,6 +257,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
           accumulator: null,
           pendingOp: null,
           resetOnNextDigit: true,
+          grandTotal: roundCalc((prev.grandTotal ?? 0) + res),
           expression: `${formatDisplay(String(a))} ${prev.pendingOp} ${formatDisplay(String(current))}% =`,
         };
       }
@@ -291,6 +294,20 @@ export const CalculatorOverlay: React.FC<Props> = ({
         ...prev,
         memory: roundCalc(prev.memory - current),
         resetOnNextDigit: true,
+      };
+    });
+  };
+
+  const handleGrandTotal = () => {
+    setState((prev) => {
+      const gt = roundCalc(prev.grandTotal ?? 0);
+      return {
+        ...prev,
+        display: String(gt),
+        accumulator: null,
+        pendingOp: null,
+        resetOnNextDigit: true,
+        expression: 'GT',
       };
     });
   };
@@ -383,6 +400,21 @@ export const CalculatorOverlay: React.FC<Props> = ({
                 M:{formatDisplay(String(state.memory))}
               </span>
             )}
+            {isMini && (
+              <button
+                type="button"
+                onClick={handleGrandTotal}
+                title="グランドトータル（=の結果累計を呼出／ACでクリア）"
+                aria-label="グランドトータルを呼出"
+                className={`font-mono tabular-nums px-1 py-0.5 rounded text-[9px] font-semibold leading-none transition-colors shrink-0 ${
+                  (state.grandTotal ?? 0) !== 0
+                    ? 'bg-violet-100 text-[#4C1D95] hover:bg-violet-200'
+                    : 'text-slate-400 hover:bg-slate-200/80 hover:text-slate-700'
+                }`}
+              >
+                GT
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-0.5 shrink-0">
@@ -448,8 +480,26 @@ export const CalculatorOverlay: React.FC<Props> = ({
           }`}
         >
           {!isMini && (
-            <div className="h-3.5 text-right text-[10px] font-mono tabular-nums text-slate-400 truncate">
-              {state.expression}
+            <div className="flex items-center justify-between gap-2 min-h-[16px]">
+              <button
+                type="button"
+                onClick={handleGrandTotal}
+                title="グランドトータル（=の結果累計を呼出／ACでクリア）"
+                aria-label="グランドトータルを呼出"
+                className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-semibold leading-none transition-colors shrink-0 ${
+                  (state.grandTotal ?? 0) !== 0
+                    ? 'bg-violet-100 text-[#4C1D95] hover:bg-violet-200'
+                    : 'bg-slate-100 text-slate-400 hover:bg-slate-200 hover:text-slate-700'
+                }`}
+              >
+                <span>GT</span>
+                {(state.grandTotal ?? 0) !== 0 && (
+                  <span>{formatDisplay(String(roundCalc(state.grandTotal ?? 0)))}</span>
+                )}
+              </button>
+              <div className="text-right text-[10px] font-mono tabular-nums text-slate-400 truncate">
+                {state.expression}
+              </div>
             </div>
           )}
           <div

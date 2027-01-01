@@ -3,6 +3,10 @@ import {
   createDynamicInstanceId,
   DYNAMIC_JOURNAL_TEMPLATES,
 } from '../data/dynamicJournalTemplates';
+import {
+  createDynamicTableInstanceId,
+  DYNAMIC_TABLE_TEMPLATES,
+} from '../data/dynamicTableTemplates';
 import { JOURNAL_QUESTIONS, resolveJournalQuestion } from '../data/journalQuestions';
 import {
   ALL_TABLE_UNITS,
@@ -478,8 +482,19 @@ export function buildQuickOneQueue(
         }
       }
       const chooseCalc = prevQuickIsCalc ? rng() < 0.25 : rng() < 0.45;
-      const bucket = chooseCalc ? calcs : journals;
-      return bucket[Math.floor(rng() * bucket.length)];
+      if (chooseCalc) {
+        const dynTablePool = DYNAMIC_TABLE_TEMPLATES.filter((t) => t.subject === targetSubject);
+        if (dynTablePool.length > 0 && rng() < 0.25) {
+          const tpl = dynTablePool[Math.floor(rng() * dynTablePool.length)];
+          return {
+            section: tpl.section as SectionType,
+            id: createDynamicTableInstanceId(tpl.id),
+            kind: 'calc' as const,
+          };
+        }
+        return calcs[Math.floor(rng() * calcs.length)];
+      }
+      return journals[Math.floor(rng() * journals.length)];
     }
     return tier[Math.floor(rng() * tier.length)];
   };
@@ -586,7 +601,7 @@ export function generateRandomMockExam(
   };
 
   const q1Ids = pickDistinctCategories(commJournals, q1Need).map((q) => q.id);
-  const q4JournalIds = pickLeastUsed(indJournals, q4jNeed).map((q) => q.id);
+  const q4JournalIds = pickDistinctCategories(indJournals, q4jNeed).map((q) => q.id);
   const q2Set = pickLeastUsed(Q2_FULL_SETS, 1)[0];
   const q3Set = pickLeastUsed(Q3_FULL_SETS, 1)[0];
   const q4Set = pickLeastUsed(Q4_FULL_SETS, 1)[0];

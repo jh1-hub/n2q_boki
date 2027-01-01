@@ -236,6 +236,7 @@ export interface CalcState {
   pendingOp: '+' | '-' | '×' | '÷' | null;
   resetOnNextDigit: boolean;
   memory: number;
+  grandTotal: number;
   expression: string;
   sizeMode: CalcSizeMode;
   dockSide: 'right' | 'left';

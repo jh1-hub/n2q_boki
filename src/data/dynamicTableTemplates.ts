@@ -22,7 +22,7 @@ function pickInt(rand: () => number, min: number, max: number, step = 1): number
   return min + Math.floor(rand() * count) * step;
 }
 
-/** 2級（商業・工業）の数値ランダム表テンプレート（4種） */
+/** 2級（商業・工業）の数値ランダム表テンプレート（7種） */
 export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
   {
     id: 'dyn-tbl-q2-allowance-tax',
@@ -434,6 +434,333 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
           `固定製造原価単価：${fixedOH.toLocaleString()} ÷ ${prodQty.toLocaleString()} ＝ @${fixedUnit.toLocaleString()}円。`,
           `期末製品数量：${begQty} ＋ ${prodQty} − ${salesQty} ＝ ${endQty}個。`,
           `固定費調整：${directProfit.toLocaleString()} ＋ ${endFixed.toLocaleString()} − ${begFixed.toLocaleString()} ＝ ${fullProfit.toLocaleString()}円。`,
+        ],
+        totalPoints: 10,
+      };
+    },
+  },
+  {
+    id: 'dyn-tbl-q2-bank-recon',
+    section: 'q2',
+    subject: '商業簿記',
+    category: '現金預金・銀行勘定調整表',
+    topic: '銀行勘定調整表（両残高の一致・動的）',
+    difficulty: 'standard',
+    title: '銀行勘定調整表（動的計算）',
+    generate: (rand, instanceId) => {
+      const bookBal = pickInt(rand, 900000, 1600000, 100000);
+      const dep1 = pickInt(rand, 60000, 140000, 20000);
+      const dep2 = pickInt(rand, 5000, 25000, 5000);
+      const fee = pickInt(rand, 20000, 60000, 10000);
+      const depositInTransit = pickInt(rand, 100000, 260000, 20000);
+      const outstandingTransfer = pickInt(rand, 40000, 120000, 20000);
+      const companyAdd = dep1 + dep2;
+      const adjBal = bookBal + companyAdd - fee;
+      const bankBal = adjBal - depositInTransit + outstandingTransfer;
+      return {
+        id: instanceId,
+        targetYear: 2027,
+        version: '2027-v1',
+        section: 'q2',
+        subject: '商業簿記',
+        category: '現金預金・銀行勘定調整表',
+        topic: '銀行勘定調整表（両残高の調整）',
+        difficulty: 'standard',
+        isFullSet: false,
+        title: '銀行勘定調整表（普通預金・調整計算）',
+        prompt:
+          '決算日における次の資料にもとづき、各金額（A〜C）を入力しなさい。',
+        notes: [
+          `当社の普通預金帳簿残高：${bookBal.toLocaleString()}円。銀行残高証明書の残高：${bankBal.toLocaleString()}円。`,
+          `得意先からの売掛金振込${dep1.toLocaleString()}円および受取利息${dep2.toLocaleString()}円が銀行に入金済であるが、当社は未記帳である。`,
+          `電気代の口座振替${fee.toLocaleString()}円が銀行で引落済であるが、当社は未記帳である。`,
+          `決算日閉店後に銀行夜間金庫へ預け入れた現金${depositInTransit.toLocaleString()}円が、銀行残高証明書に未反映である。`,
+          '仕入先への振込手続中で当社は記帳済であるが、銀行で未処理の振込額がある（その他の差異はない）。',
+        ],
+        columns: [
+          { label: '項目', align: 'left' },
+          { label: '金額（円）', align: 'right' },
+        ],
+        rows: [
+          {
+            cells: [
+              { text: '当社側で加算すべき合計額', bold: true },
+              { blankId: 'b1', align: 'right', bold: true },
+            ],
+          },
+          {
+            cells: [
+              { text: '調整後の正しい普通預金残高', bold: true },
+              { blankId: 'b2', align: 'right', bold: true },
+            ],
+          },
+          {
+            cells: [
+              { text: '銀行側で減算すべき額（未処理の振込額）', bold: true },
+              { blankId: 'b3', align: 'right', bold: true },
+            ],
+          },
+        ],
+        blanks: [
+          {
+            id: 'b1',
+            label: 'A（当社側加算合計）',
+            prompt: '当社側で加算する合計額（円）',
+            inputType: 'number',
+            answer: companyAdd,
+            unit: '円',
+            points: 3,
+            explanation: `売掛金振込${dep1.toLocaleString()} ＋ 受取利息${dep2.toLocaleString()} ＝ ${companyAdd.toLocaleString()}円。`,
+          },
+          {
+            id: 'b2',
+            label: 'B（正しい普通預金残高）',
+            prompt: '調整後の正しい普通預金残高（円）',
+            inputType: 'number',
+            answer: adjBal,
+            unit: '円',
+            points: 4,
+            explanation: `${bookBal.toLocaleString()} ＋ ${companyAdd.toLocaleString()} − ${fee.toLocaleString()} ＝ ${adjBal.toLocaleString()}円。`,
+          },
+          {
+            id: 'b3',
+            label: 'C（未処理の振込額）',
+            prompt: '銀行側で減算する未処理の振込額（円）',
+            inputType: 'number',
+            answer: outstandingTransfer,
+            unit: '円',
+            points: 3,
+            explanation: `銀行残高${bankBal.toLocaleString()} ＋ 時間外預入${depositInTransit.toLocaleString()} − 正しい残高${adjBal.toLocaleString()} ＝ ${outstandingTransfer.toLocaleString()}円。`,
+          },
+        ],
+        summary:
+          '未記帳の入金・引落は当社側で調整し、時間外預入・未処理振込など銀行側未反映の項目は銀行残高側で調整します。',
+        explanationSteps: [
+          `当社側加算合計：${dep1.toLocaleString()} ＋ ${dep2.toLocaleString()} ＝ ${companyAdd.toLocaleString()}円。`,
+          `調整後の正しい残高：${bookBal.toLocaleString()} ＋ ${companyAdd.toLocaleString()} − ${fee.toLocaleString()} ＝ ${adjBal.toLocaleString()}円。`,
+          `未処理の振込額：(${bankBal.toLocaleString()} ＋ ${depositInTransit.toLocaleString()}) − ${adjBal.toLocaleString()} ＝ ${outstandingTransfer.toLocaleString()}円。`,
+        ],
+        totalPoints: 10,
+      };
+    },
+  },
+  {
+    id: 'dyn-tbl-q4-process-cost',
+    section: 'q4',
+    subject: '工業簿記',
+    category: '単純総合原価計算',
+    topic: '単純総合原価計算（平均法・動的）',
+    difficulty: 'standard',
+    title: '単純総合原価計算・平均法（動的計算）',
+    generate: (rand, instanceId) => {
+      const begQty = pickInt(rand, 100, 200, 50);
+      const endQty = pickInt(rand, 100, 200, 50);
+      const compQty = pickInt(rand, 400, 700, 100);
+      const inputQty = compQty + endQty - begQty;
+      const matUnit = pickInt(rand, 200, 500, 50);
+      const convUnit = pickInt(rand, 300, 600, 50);
+      const totalMatQty = compQty + endQty;
+      const begMatCost = begQty * (matUnit - 20);
+      const curMatCost = totalMatQty * matUnit - begMatCost;
+      const begConvEq = begQty * 0.5;
+      const endConvEq = endQty * 0.5;
+      const totalConvEq = compQty + endConvEq;
+      const begConvCost = begConvEq * (convUnit - 40);
+      const curConvCost = totalConvEq * convUnit - begConvCost;
+      const endMatCost = endQty * matUnit;
+      const endConvCost = endConvEq * convUnit;
+      const endWIP = endMatCost + endConvCost;
+      const totalCost = begMatCost + curMatCost + begConvCost + curConvCost;
+      const completedCost = totalCost - endWIP;
+      return {
+        id: instanceId,
+        targetYear: 2027,
+        version: '2027-v1',
+        section: 'q4',
+        subject: '工業簿記',
+        category: '単純総合原価計算',
+        topic: '単純総合原価計算（平均法）',
+        difficulty: 'standard',
+        isFullSet: false,
+        title: '単純総合原価計算（平均法）',
+        prompt:
+          '平均法により、月末仕掛品原価および完成品原価（A〜C）を入力しなさい。材料は工程の始点ですべて投入し、加工進捗度は月初・月末とも50%である。',
+        notes: [
+          `数量：月初仕掛品${begQty}個（50%）、当月投入${inputQty}個、完成品${compQty}個、月末仕掛品${endQty}個（50%）。`,
+          `月初仕掛品原価：直接材料費${begMatCost.toLocaleString()}円、加工費${begConvCost.toLocaleString()}円。`,
+          `当月製造費用：直接材料費${curMatCost.toLocaleString()}円、加工費${curConvCost.toLocaleString()}円。`,
+        ],
+        columns: [
+          { label: '項目', align: 'left' },
+          { label: '金額（円）', align: 'right' },
+        ],
+        rows: [
+          {
+            cells: [
+              { text: '月末仕掛品原価（直接材料費）', bold: true },
+              { blankId: 'b1', align: 'right', bold: true },
+            ],
+          },
+          {
+            cells: [
+              { text: '月末仕掛品原価（合計）', bold: true },
+              { blankId: 'b2', align: 'right', bold: true },
+            ],
+          },
+          {
+            cells: [
+              { text: '完成品原価', bold: true },
+              { blankId: 'b3', align: 'right', bold: true },
+            ],
+          },
+        ],
+        blanks: [
+          {
+            id: 'b1',
+            label: 'A（月末仕掛品・材料費）',
+            prompt: '月末仕掛品の直接材料費（円）',
+            inputType: 'number',
+            answer: endMatCost,
+            unit: '円',
+            points: 3,
+            explanation: `材料費平均単価＝(${begMatCost.toLocaleString()}＋${curMatCost.toLocaleString()})÷(${compQty}＋${endQty})＝@${matUnit.toLocaleString()}円。月末＝@${matUnit.toLocaleString()}×${endQty}個＝${endMatCost.toLocaleString()}円。`,
+          },
+          {
+            id: 'b2',
+            label: 'B（月末仕掛品原価合計）',
+            prompt: '月末仕掛品原価の合計（円）',
+            inputType: 'number',
+            answer: endWIP,
+            unit: '円',
+            points: 3,
+            explanation: `加工費換算単価＝(${begConvCost.toLocaleString()}＋${curConvCost.toLocaleString()})÷(${compQty}＋${endConvEq})＝@${convUnit.toLocaleString()}円。月末加工費＝@${convUnit.toLocaleString()}×${endConvEq}個＝${endConvCost.toLocaleString()}円。合計＝${endWIP.toLocaleString()}円。`,
+          },
+          {
+            id: 'b3',
+            label: 'C（完成品原価）',
+            prompt: '完成品原価（円）',
+            inputType: 'number',
+            answer: completedCost,
+            unit: '円',
+            points: 4,
+            explanation: `総製造費用${totalCost.toLocaleString()} − 月末仕掛品原価${endWIP.toLocaleString()} ＝ ${completedCost.toLocaleString()}円。`,
+          },
+        ],
+        summary:
+          '平均法では（月初原価＋当月費用）÷（完成品＋月末数量）で平均単価を求めます。加工費は進捗度を掛けた完成品換算量で計算します。',
+        explanationSteps: [
+          `直接材料費単価：(${begMatCost.toLocaleString()}＋${curMatCost.toLocaleString()}) ÷ ${totalMatQty}個 ＝ @${matUnit.toLocaleString()}円 → 月末${endMatCost.toLocaleString()}円。`,
+          `加工費単価：(${begConvCost.toLocaleString()}＋${curConvCost.toLocaleString()}) ÷ ${totalConvEq}個 ＝ @${convUnit.toLocaleString()}円 → 月末${endConvCost.toLocaleString()}円。`,
+          `月末仕掛品合計：${endWIP.toLocaleString()}円 ／ 完成品原価：${totalCost.toLocaleString()} − ${endWIP.toLocaleString()} ＝ ${completedCost.toLocaleString()}円。`,
+        ],
+        totalPoints: 10,
+      };
+    },
+  },
+  {
+    id: 'dyn-tbl-q5-variance',
+    section: 'q5',
+    subject: '工業簿記',
+    category: '標準原価計算と差異分析',
+    topic: '直接材料費の差異分析（動的）',
+    difficulty: 'standard',
+    title: '直接材料費差異分析（動的計算）',
+    generate: (rand, instanceId) => {
+      const units = pickInt(rand, 200, 400, 50);
+      const unitKg = pickInt(rand, 2, 3, 1);
+      const stdQty = units * unitKg;
+      const qtyDeltas = [-40, -20, 20, 40];
+      const qtyDelta = qtyDeltas[Math.floor(rand() * qtyDeltas.length)];
+      const actQty = stdQty + qtyDelta;
+      const stdPrice = pickInt(rand, 400, 700, 50);
+      const priceDeltas = [-30, -20, -10, 10, 20, 30];
+      const priceDelta = priceDeltas[Math.floor(rand() * priceDeltas.length)];
+      const actPrice = stdPrice + priceDelta;
+      const priceVar = (stdPrice - actPrice) * actQty;
+      const qtyVar = (stdQty - actQty) * stdPrice;
+      const totalVar = stdQty * stdPrice - actQty * actPrice;
+      const actTotal = actQty * actPrice;
+      return {
+        id: instanceId,
+        targetYear: 2027,
+        version: '2027-v1',
+        section: 'q5',
+        subject: '工業簿記',
+        category: '標準原価計算と差異分析',
+        topic: '直接材料費の差異分析（価格・数量差異）',
+        difficulty: 'standard',
+        isFullSet: false,
+        title: '直接材料費の差異分析',
+        prompt:
+          '次の資料にもとづき、直接材料費の各差異（円）を入力しなさい。不利差異は先頭にマイナス（-）、有利差異はプラスで入力すること。',
+        notes: [
+          `製品1個当たりの標準直接材料費：@${stdPrice.toLocaleString()}円/kg × ${unitKg}kg ＝ ${(stdPrice * unitKg).toLocaleString()}円。`,
+          `当月生産量：${units}個（月初・月末仕掛品なし）。`,
+          `実際データ：実際消費量${actQty.toLocaleString()}kg、実際購入単価@${actPrice.toLocaleString()}円/kg（実際発生額${actTotal.toLocaleString()}円）。`,
+        ],
+        columns: [
+          { label: '差異項目', align: 'left' },
+          { label: '金額（不利は-、円）', align: 'right' },
+        ],
+        rows: [
+          {
+            cells: [
+              { text: '価格差異', bold: true },
+              { blankId: 'b1', align: 'right', bold: true },
+            ],
+          },
+          {
+            cells: [
+              { text: '数量差異', bold: true },
+              { blankId: 'b2', align: 'right', bold: true },
+            ],
+          },
+          {
+            cells: [
+              { text: '直接材料費差異（合計）', bold: true },
+              { blankId: 'b3', align: 'right', bold: true },
+            ],
+          },
+        ],
+        blanks: [
+          {
+            id: 'b1',
+            label: 'A（価格差異）',
+            prompt: '材料価格差異（不利はマイナス、円）',
+            inputType: 'number',
+            answer: priceVar,
+            unit: '円',
+            points: 3,
+            explanation: `(${stdPrice.toLocaleString()} − ${actPrice.toLocaleString()}) × ${actQty.toLocaleString()}kg ＝ ${priceVar.toLocaleString()}円。`,
+          },
+          {
+            id: 'b2',
+            label: 'B（数量差異）',
+            prompt: '材料数量差異（不利はマイナス、円）',
+            inputType: 'number',
+            answer: qtyVar,
+            unit: '円',
+            points: 3,
+            explanation: `(${stdQty.toLocaleString()} − ${actQty.toLocaleString()}) × @${stdPrice.toLocaleString()}円 ＝ ${qtyVar.toLocaleString()}円。`,
+          },
+          {
+            id: 'b3',
+            label: 'C（直接材料費差異合計）',
+            prompt: '直接材料費差異の合計（不利はマイナス、円）',
+            inputType: 'number',
+            answer: totalVar,
+            unit: '円',
+            points: 4,
+            explanation: `価格差異${priceVar.toLocaleString()} ＋ 数量差異${qtyVar.toLocaleString()} ＝ ${totalVar.toLocaleString()}円。`,
+          },
+        ],
+        summary:
+          '価格差異＝（標準単価−実際単価）×実際数量、数量差異＝（標準数量−実際数量）×標準単価で求めます。',
+        explanationSteps: [
+          `標準消費量：${units}個 × ${unitKg}kg ＝ ${stdQty.toLocaleString()}kg。`,
+          `価格差異：(${stdPrice.toLocaleString()} − ${actPrice.toLocaleString()}) × ${actQty.toLocaleString()} ＝ ${priceVar.toLocaleString()}円（${priceVar < 0 ? '不利' : '有利'}）。`,
+          `数量差異：(${stdQty.toLocaleString()} − ${actQty.toLocaleString()}) × ${stdPrice.toLocaleString()} ＝ ${qtyVar.toLocaleString()}円（${qtyVar < 0 ? '不利' : '有利'}）。`,
+          `合計検算：標準${(stdQty * stdPrice).toLocaleString()} − 実際${actTotal.toLocaleString()} ＝ ${totalVar.toLocaleString()}円。`,
         ],
         totalPoints: 10,
       };

@@ -6,6 +6,7 @@ import {
   Clock,
   Flag,
   Pause,
+  PenLine,
   Play,
   RotateCcw,
   Shuffle,
@@ -48,6 +49,7 @@ import {
 } from '../utils/scoring';
 import { generateRandomMockExam } from '../utils/studyEngine';
 import { JournalEditor } from './JournalEditor';
+import { JournalMemoPad } from './JournalMemoPad';
 import { TableUnitView } from './TableUnitView';
 
 export interface ExamFinishPayload {
@@ -239,6 +241,7 @@ export const MockExamActiveView: React.FC<{
   const [q1Idx, setQ1Idx] = useState(0);
   const [q4jIdx, setQ4jIdx] = useState(0);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const [memoOpen, setMemoOpen] = useState(false);
 
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -381,6 +384,50 @@ export const MockExamActiveView: React.FC<{
   const currentQ1 = q1List[q1Idx];
   const currentQ4j = q4jList[q4jIdx];
 
+  const countFlaggedInSection = (sec: SectionType): number => {
+    if (sec === 'q1') return q1List.filter((q) => draft.flagged[q.id]).length;
+    if (sec === 'q2') return q2Unit && draft.flagged[q2Unit.id] ? 1 : 0;
+    if (sec === 'q3') return q3Unit && draft.flagged[q3Unit.id] ? 1 : 0;
+    if (sec === 'q4') {
+      const jc = q4jList.filter((q) => draft.flagged[q.id]).length;
+      const tc = q4Unit && draft.flagged[q4Unit.id] ? 1 : 0;
+      return jc + tc;
+    }
+    if (sec === 'q5') return q5Unit && draft.flagged[q5Unit.id] ? 1 : 0;
+    return 0;
+  };
+  const totalFlagged = SECTION_ORDER.reduce((s, sec) => s + countFlaggedInSection(sec), 0);
+
+  const toggleFlag = (id: string) => {
+    onSaveDraft({
+      ...draft,
+      flagged: {
+        ...draft.flagged,
+        [id]: !draft.flagged[id],
+      },
+    });
+  };
+
+  const renderFlagButton = (id: string, label = '見直しフラグ') => {
+    const active = Boolean(draft.flagged[id]);
+    return (
+      <button
+        type="button"
+        onClick={() => toggleFlag(id)}
+        className={`p-1.5 rounded border shrink-0 transition-colors ${
+          active
+            ? 'border-amber-400 bg-amber-50 text-amber-700'
+            : 'border-slate-200 text-slate-400 hover:text-slate-700'
+        }`}
+        aria-label={label}
+        aria-pressed={active}
+        title={active ? '見直しフラグを外す' : '見直しフラグを付ける'}
+      >
+        <Flag className="w-4 h-4" />
+      </button>
+    );
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <header className="sticky top-0 z-30 bg-[#4C1D95] text-white px-3 sm:px-6 h-14 flex items-center justify-between gap-3 border-b border-violet-950">
@@ -441,52 +488,86 @@ export const MockExamActiveView: React.FC<{
           {SECTION_ORDER.map((sec) => {
             const cfg = EXAM_SECTIONS[sec];
             const active = sectionTab === sec;
+            const flagCnt = countFlaggedInSection(sec);
             return (
               <button
                 key={sec}
                 type="button"
                 onClick={() => setSectionTab(sec)}
-                className={`px-3 sm:px-4 h-11 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors ${
+                className={`px-3 sm:px-4 h-11 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors inline-flex items-center gap-1 ${
                   active
                     ? 'border-[#4C1D95] text-[#4C1D95] bg-violet-50/40'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {cfg.label} ({cfg.maxPoints})
+                <span>
+                  {cfg.label} ({cfg.maxPoints})
+                </span>
+                {flagCnt > 0 && (
+                  <Flag
+                    className="w-3 h-3 text-amber-500 shrink-0"
+                    aria-label={`要見直し ${flagCnt}件`}
+                  />
+                )}
               </button>
             );
           })}
           <button
             type="button"
             onClick={() => setSectionTab('overview')}
-            className={`px-3 sm:px-4 h-11 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors ml-auto ${
+            className={`px-3 sm:px-4 h-11 text-xs font-semibold border-b-2 whitespace-nowrap transition-colors ml-auto inline-flex items-center gap-1 ${
               sectionTab === 'overview'
                 ? 'border-[#4C1D95] text-[#4C1D95] bg-violet-50/40'
                 : 'border-transparent text-slate-600 hover:text-slate-900'
             }`}
           >
-            見直し一覧
+            <span>見直し一覧</span>
+            {totalFlagged > 0 && (
+              <span className="font-mono text-[10px] font-bold text-amber-700">
+                ({totalFlagged})
+              </span>
+            )}
           </button>
         </div>
       </nav>
 
       <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-4 space-y-4">
-        {/* Font size selector */}
-        <div className="flex items-center justify-end gap-1">
-          {(['sm', 'md', 'lg'] as QuestionFontSize[]).map((sz) => (
-            <button
-              key={sz}
-              type="button"
-              onClick={() => onChangeFontSize(sz)}
-              className={`min-h-[30px] px-2 rounded text-[11px] font-semibold ${
-                questionFontSize === sz
-                  ? 'bg-[#4C1D95] text-white'
-                  : 'bg-slate-200 text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {sz === 'sm' ? '小' : sz === 'md' ? '中' : '大'}
-            </button>
-          ))}
+        {/* Exam toolbar: scratchpad toggle + font size selector */}
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setMemoOpen((v) => !v)}
+            aria-expanded={memoOpen}
+            className={`min-h-[30px] px-2.5 rounded border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              memoOpen
+                ? 'bg-violet-50 border-violet-300 text-[#4C1D95]'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <PenLine className="w-3.5 h-3.5" />
+            <span>{memoOpen ? '計算メモを閉じる' : '計算メモを開く'}</span>
+          </button>
+          <div className="flex items-center gap-1">
+            {(['sm', 'md', 'lg'] as QuestionFontSize[]).map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => onChangeFontSize(sz)}
+                className={`min-h-[30px] px-2 rounded text-[11px] font-semibold ${
+                  questionFontSize === sz
+                    ? 'bg-[#4C1D95] text-white'
+                    : 'bg-slate-200 text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {sz === 'sm' ? '小' : sz === 'md' ? '中' : '大'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Persistent exam scratchpad (keeps text/strokes across Q1–Q5 during the exam) */}
+        <div className={memoOpen ? 'block' : 'hidden'}>
+          <JournalMemoPad key={`exam-memo-${draft.setId}`} examMode />
         </div>
 
         {sectionTab === 'q1' && currentQ1 && (
@@ -519,26 +600,7 @@ export const MockExamActiveView: React.FC<{
                 <p className="text-sm font-medium text-slate-900 leading-relaxed">
                   {currentQ1.prompt}
                 </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onSaveDraft({
-                      ...draft,
-                      flagged: {
-                        ...draft.flagged,
-                        [currentQ1.id]: !draft.flagged[currentQ1.id],
-                      },
-                    })
-                  }
-                  className={`p-1.5 rounded border shrink-0 ${
-                    draft.flagged[currentQ1.id]
-                      ? 'border-amber-400 bg-amber-50 text-amber-700'
-                      : 'border-slate-200 text-slate-400 hover:text-slate-700'
-                  }`}
-                  aria-label="見直しフラグ"
-                >
-                  <Flag className="w-4 h-4" />
-                </button>
+                {renderFlagButton(currentQ1.id, '第1問 見直しフラグ')}
               </div>
               <JournalEditor
                 question={currentQ1}
@@ -559,9 +621,12 @@ export const MockExamActiveView: React.FC<{
 
         {sectionTab === 'q2' && q2Unit && (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-1.5">
-              <h2 className="text-base font-bold text-slate-900">{q2Unit.title}</h2>
-              <p className="text-sm font-medium text-slate-800 leading-relaxed">{q2Unit.prompt}</p>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 flex items-start justify-between gap-2">
+              <div className="space-y-1.5 min-w-0">
+                <h2 className="text-base font-bold text-slate-900">{q2Unit.title}</h2>
+                <p className="text-sm font-medium text-slate-800 leading-relaxed">{q2Unit.prompt}</p>
+              </div>
+              {renderFlagButton(q2Unit.id, '第2問 見直しフラグ')}
             </div>
             <TableUnitView
               unit={q2Unit}
@@ -576,9 +641,12 @@ export const MockExamActiveView: React.FC<{
 
         {sectionTab === 'q3' && q3Unit && (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-1.5">
-              <h2 className="text-base font-bold text-slate-900">{q3Unit.title}</h2>
-              <p className="text-sm font-medium text-slate-800 leading-relaxed">{q3Unit.prompt}</p>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 flex items-start justify-between gap-2">
+              <div className="space-y-1.5 min-w-0">
+                <h2 className="text-base font-bold text-slate-900">{q3Unit.title}</h2>
+                <p className="text-sm font-medium text-slate-800 leading-relaxed">{q3Unit.prompt}</p>
+              </div>
+              {renderFlagButton(q3Unit.id, '第3問 見直しフラグ')}
             </div>
             <TableUnitView
               unit={q3Unit}
@@ -597,27 +665,34 @@ export const MockExamActiveView: React.FC<{
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-1.5 items-center">
                   <span className="text-xs font-bold text-slate-700 mr-1">工業仕訳：</span>
-                  {q4jList.map((q, idx) => (
-                    <button
-                      key={q.id}
-                      type="button"
-                      onClick={() => setQ4jIdx(idx)}
-                      className={`min-w-[36px] h-8 rounded border text-xs font-mono font-semibold ${
-                        idx === q4jIdx
-                          ? 'bg-[#4C1D95] text-white border-[#4C1D95]'
-                          : isJournalAnswered(draft.q4JournalAnswers[q.id])
-                          ? 'bg-violet-50 text-violet-900 border-violet-300'
-                          : 'bg-white text-slate-700 border-slate-300'
-                      }`}
-                    >
-                      {idx + 1}
-                    </button>
-                  ))}
+                  {q4jList.map((q, idx) => {
+                    const flagged = Boolean(draft.flagged[q.id]);
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => setQ4jIdx(idx)}
+                        className={`min-w-[36px] h-8 rounded border text-xs font-mono font-semibold inline-flex items-center justify-center gap-0.5 ${
+                          idx === q4jIdx
+                            ? 'bg-[#4C1D95] text-white border-[#4C1D95]'
+                            : isJournalAnswered(draft.q4JournalAnswers[q.id])
+                            ? 'bg-violet-50 text-violet-900 border-violet-300'
+                            : 'bg-white text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        {idx + 1}
+                        {flagged && <Flag className="w-2.5 h-2.5 text-amber-500" />}
+                      </button>
+                    );
+                  })}
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
-                  <p className="text-sm font-medium text-slate-900 leading-relaxed">
-                    {currentQ4j.prompt}
-                  </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-slate-900 leading-relaxed">
+                      {currentQ4j.prompt}
+                    </p>
+                    {renderFlagButton(currentQ4j.id, '第4問 仕訳 見直しフラグ')}
+                  </div>
                   <JournalEditor
                     question={currentQ4j}
                     answer={draft.q4JournalAnswers[currentQ4j.id] ?? emptyJournalAnswer(currentQ4j)}
@@ -639,9 +714,12 @@ export const MockExamActiveView: React.FC<{
             )}
             {q4Unit && (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-1.5">
-                  <h2 className="text-base font-bold text-slate-900">{q4Unit.title}</h2>
-                  <p className="text-sm font-medium text-slate-800 leading-relaxed">{q4Unit.prompt}</p>
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 flex items-start justify-between gap-2">
+                  <div className="space-y-1.5 min-w-0">
+                    <h2 className="text-base font-bold text-slate-900">{q4Unit.title}</h2>
+                    <p className="text-sm font-medium text-slate-800 leading-relaxed">{q4Unit.prompt}</p>
+                  </div>
+                  {renderFlagButton(q4Unit.id, '第4問 表 見直しフラグ')}
                 </div>
                 <TableUnitView
                   unit={q4Unit}
@@ -658,9 +736,12 @@ export const MockExamActiveView: React.FC<{
 
         {sectionTab === 'q5' && q5Unit && (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-1.5">
-              <h2 className="text-base font-bold text-slate-900">{q5Unit.title}</h2>
-              <p className="text-sm font-medium text-slate-800 leading-relaxed">{q5Unit.prompt}</p>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 flex items-start justify-between gap-2">
+              <div className="space-y-1.5 min-w-0">
+                <h2 className="text-base font-bold text-slate-900">{q5Unit.title}</h2>
+                <p className="text-sm font-medium text-slate-800 leading-relaxed">{q5Unit.prompt}</p>
+              </div>
+              {renderFlagButton(q5Unit.id, '第5問 見直しフラグ')}
             </div>
             <TableUnitView
               unit={q5Unit}
@@ -700,6 +781,7 @@ export const MockExamActiveView: React.FC<{
                   const done = q5Unit.blanks.filter((b) => (draft.q5Answer.blanks[b.id] ?? '').trim() !== '').length;
                   statusText = `${done}/${q5Unit.blanks.length} 空欄`;
                 }
+                const flagCnt = countFlaggedInSection(sec);
                 return (
                   <button
                     key={sec}
@@ -708,8 +790,16 @@ export const MockExamActiveView: React.FC<{
                     className="rounded-xl border border-slate-200 p-3 text-left hover:border-violet-400 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-slate-900">
-                        {cfg.label} {cfg.title}
+                      <p className="font-semibold text-slate-900 inline-flex items-center gap-1.5">
+                        <span>
+                          {cfg.label} {cfg.title}
+                        </span>
+                        {flagCnt > 0 && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700">
+                            <Flag className="w-3 h-3" />
+                            <span>{flagCnt}</span>
+                          </span>
+                        )}
                       </p>
                       <p className="text-slate-500 mt-0.5">
                         {cfg.subject} · {cfg.maxPoints}点
