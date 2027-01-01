@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Calculator, CheckCircle2, ChevronDown, Plus, Trash2, XCircle } from 'lucide-react';
+import { seededRand } from '../data/dynamicJournalTemplates';
 import type { JournalQuestion, JournalUserAnswer, QuestionFontSize } from '../types';
 import { formatNumber, parseNumericInput } from '../utils/scoring';
 import { AccountPickerSheet } from './AccountPickerSheet';
@@ -40,6 +41,16 @@ export const JournalEditor: React.FC<Props> = ({
     side: 'debit' | 'credit';
     index: number;
   } | null>(null);
+
+  const shuffledOptions = useMemo(() => {
+    const copy = [...question.accountOptions];
+    const rng = seededRand(`${question.id}::options`);
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }, [question.id, question.accountOptions]);
 
   const updateLine = (
     side: 'debit' | 'credit',
@@ -156,7 +167,7 @@ export const JournalEditor: React.FC<Props> = ({
                 className={`w-full min-h-[36px] sm:min-h-[40px] px-1.5 rounded border border-slate-300 bg-white ${FONT_SIZE_INPUT[fontSize]} text-slate-900 focus:outline-none focus:ring-2 focus:ring-violet-600`}
               >
                 <option value="">（科目）</option>
-                {question.accountOptions.map((opt) => (
+                {shuffledOptions.map((opt) => (
                   <option key={opt} value={opt}>
                     {opt}
                   </option>
@@ -355,7 +366,7 @@ export const JournalEditor: React.FC<Props> = ({
           currentValue={
             pickerTarget ? answer[pickerTarget.side][pickerTarget.index]?.account ?? '' : ''
           }
-          recommendedOptions={question.accountOptions}
+          recommendedOptions={shuffledOptions}
           onSelect={(acc) => {
             if (pickerTarget) updateLine(pickerTarget.side, pickerTarget.index, { account: acc });
           }}

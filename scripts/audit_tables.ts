@@ -253,6 +253,57 @@ for (const unit of ALL_TABLE_UNITS) {
   }
 }
 
+// 4b. Pre-adjustment trial balance debit/credit equality across ALL table units
+let tbPairsVerified = 0;
+const sumSlashTrialBalanceLine = (line: string): { sum: number; labeledTotal: number | null } => {
+  const labeledMatch = line.match(/合計([0-9,]+)円/);
+  const labeledTotal = labeledMatch ? Number(labeledMatch[1].replace(/,/g, '')) : null;
+  const body = line
+    .replace(/^【[^】]*】/, '')
+    .replace(/^[^:：]*[:：]/, '')
+    .replace(/（[^）]*合計[^）]*）.*$/, '')
+    .trim();
+  const sum = body
+    .split(/[/／]/)
+    .map((tok) => tok.trim())
+    .filter(Boolean)
+    .reduce((acc, tok) => {
+      const m = tok.match(/([0-9][0-9,]*)\s*$/);
+      return acc + (m ? Number(m[1].replace(/,/g, '')) : 0);
+    }, 0);
+  return { sum, labeledTotal };
+};
+const tbPatterns: Array<[string, string, string]> = [
+  ['整理前借方:', '整理前貸方:', ''],
+  ['本店整理前借方:', '本店整理前貸方:', '(本店)'],
+  ['支店整理前借方:', '支店整理前貸方:', '(支店)'],
+  ['【決算整理前残高試算表（借方）】', '【決算整理前残高試算表（貸方）】', ''],
+];
+for (const unit of ALL_TABLE_UNITS) {
+  const notes = unit.notes ?? [];
+  for (const [dPrefix, cPrefix, tag] of tbPatterns) {
+    const dLine = notes.find((l) => l.startsWith(dPrefix));
+    const cLine = notes.find((l) => l.startsWith(cPrefix));
+    if (!dLine && !cLine) continue;
+    if (!dLine || !cLine) {
+      fail(`${unit.id}${tag}`, 'tb-unpaired', `Trial balance missing matching side for "${dPrefix}" / "${cPrefix}"`);
+      continue;
+    }
+    const dr = sumSlashTrialBalanceLine(dLine);
+    const cr = sumSlashTrialBalanceLine(cLine);
+    tbPairsVerified += 1;
+    if (dr.sum <= 0 || cr.sum <= 0 || dr.sum !== cr.sum) {
+      fail(`${unit.id}${tag}`, 'tb-balance', `Trial balance debit=${dr.sum} !== credit=${cr.sum}`);
+    }
+    if (dr.labeledTotal !== null && dr.labeledTotal !== dr.sum) {
+      fail(`${unit.id}${tag}`, 'tb-debit-label', `Debit label=${dr.labeledTotal} !== computed=${dr.sum}`);
+    }
+    if (cr.labeledTotal !== null && cr.labeledTotal !== cr.sum) {
+      fail(`${unit.id}${tag}`, 'tb-credit-label', `Credit label=${cr.labeledTotal} !== computed=${cr.sum}`);
+    }
+  }
+}
+
 // 5. Dynamic table templates sanity check
 for (const tpl of DYNAMIC_TABLE_TEMPLATES) {
   registerId(tpl.id, 'dynamic-table-template');
@@ -338,7 +389,7 @@ console.log(
   `Config total: ${configSum}pt (Q1:${EXAM_SECTIONS.q1.maxPoints} Q2:${EXAM_SECTIONS.q2.maxPoints} Q3:${EXAM_SECTIONS.q3.maxPoints} Q4:${EXAM_SECTIONS.q4.maxPoints} Q5:${EXAM_SECTIONS.q5.maxPoints})`
 );
 console.log(
-  `Loaded: Journals=${JOURNAL_QUESTIONS.length}, DynamicJournals=${DYNAMIC_JOURNAL_TEMPLATES.length}, Tables=${ALL_TABLE_UNITS.length}, DynamicTables=${DYNAMIC_TABLE_TEMPLATES.length}, MockExams=${FIXED_MOCK_EXAMS.length}, Cards=${CARD_CATALOG.length}`
+  `Loaded: Journals=${JOURNAL_QUESTIONS.length}, DynamicJournals=${DYNAMIC_JOURNAL_TEMPLATES.length}, Tables=${ALL_TABLE_UNITS.length}, DynamicTables=${DYNAMIC_TABLE_TEMPLATES.length}, TrialBalances=${tbPairsVerified}, MockExams=${FIXED_MOCK_EXAMS.length}, Cards=${CARD_CATALOG.length}`
 );
 console.log('\n[カードコレクション 分類別枚数]');
 for (const cat of CARD_CATEGORIES) {

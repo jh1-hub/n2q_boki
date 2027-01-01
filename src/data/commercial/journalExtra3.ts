@@ -665,7 +665,7 @@ export const COMMERCIAL_JOURNAL_EXTRA3: JournalQuestion[] = [
       { account: '為替差損', amount: 6000 },
     ],
     credit: [{ account: '売掛金', amount: 150000 }],
-    accountOptions: ['普通預金', '為替差損', '為替差益', '売掛金', '外貨建売掛金', '雑損'],
+    accountOptions: ['普通預金', '為替差損', '為替差益', '売掛金', '売上', '雑損'],
     summary: '円高により売掛金の円換算額が減少した場合、差額を「為替差損」として計上する。',
     explanationSteps: [
       '帳簿上の売掛金：1,000ドル × 150円 ＝ 150,000円。',
@@ -687,7 +687,7 @@ export const COMMERCIAL_JOURNAL_EXTRA3: JournalQuestion[] = [
       '決算日において、外貨建買掛金2,000ドル（取引日レート1ドル＝152円）を決算日レート1ドル＝147円で換算する。',
     debit: [{ account: '買掛金', amount: 10000 }],
     credit: [{ account: '為替差益', amount: 10000 }],
-    accountOptions: ['買掛金', '外貨建買掛金', '為替差益', '為替差損', '仕入', '売掛金'],
+    accountOptions: ['買掛金', '普通預金', '為替差益', '為替差損', '仕入', '売掛金'],
     summary: '円高で外貨建買掛金が減額されると支払負担が軽くなるため、差額は「為替差益」となる。',
     explanationSteps: [
       '帳簿価額：2,000 × 152 ＝ 304,000円、期末換算額：2,000 × 147 ＝ 294,000円。',

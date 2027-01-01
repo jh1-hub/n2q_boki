@@ -558,7 +558,34 @@ export function generateRandomMockExam(
       .sort((a, b) => (countMap.get(a.id) ?? 0) - (countMap.get(b.id) ?? 0))
       .slice(0, limit);
 
-  const q1Ids = pickLeastUsed(commJournals, q1Need).map((q) => q.id);
+  const pickDistinctCategories = <T extends { id: string; category: string }>(
+    items: T[],
+    limit: number
+  ): T[] => {
+    const sorted = shuffle(items).sort(
+      (a, b) => (countMap.get(a.id) ?? 0) - (countMap.get(b.id) ?? 0)
+    );
+    const chosen: T[] = [];
+    const usedCats = new Set<string>();
+    for (const item of sorted) {
+      if (chosen.length >= limit) break;
+      if (usedCats.has(item.category)) continue;
+      usedCats.add(item.category);
+      chosen.push(item);
+    }
+    if (chosen.length < limit) {
+      const chosenIds = new Set(chosen.map((c) => c.id));
+      for (const item of sorted) {
+        if (chosen.length >= limit) break;
+        if (chosenIds.has(item.id)) continue;
+        chosenIds.add(item.id);
+        chosen.push(item);
+      }
+    }
+    return chosen;
+  };
+
+  const q1Ids = pickDistinctCategories(commJournals, q1Need).map((q) => q.id);
   const q4JournalIds = pickLeastUsed(indJournals, q4jNeed).map((q) => q.id);
   const q2Set = pickLeastUsed(Q2_FULL_SETS, 1)[0];
   const q3Set = pickLeastUsed(Q3_FULL_SETS, 1)[0];
