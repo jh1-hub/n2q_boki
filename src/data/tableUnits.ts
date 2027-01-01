@@ -35,7 +35,7 @@ import { INDUSTRIAL_Q5_MINI_TABLES_EXTRA2 } from './industrial/miniTablesQ5Extra
 import { resolveDynamicTableUnit } from './dynamicTableTemplates';
 
 /**
- * 日商簿記2級 表・計算問題レジストリ（ミニ60問 ＋ 本番大問30問 ＝ 計90問）
+ * 日商簿記2級 表・計算問題レジストリ（ミニ60問 ＋ 本番大問31問 ＝ 計91問）
  * q2: 商業の個別論点（20点）
  * q3: 決算（20点）
  * q4: 工業の原価計算表（16点）

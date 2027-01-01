@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, FileSpreadsheet, Filter, Layers, Play } from 'lucide-react';
+import { ChevronRight, FileSpreadsheet, Filter, Layers, Play, Shuffle } from 'lucide-react';
 import {
   CATEGORIES_BY_SUBJECT,
   EXAM_SECTIONS,
@@ -7,6 +7,11 @@ import {
   SECTION_ORDER,
   SUBJECT_LIST,
 } from '../config/examConfig';
+import {
+  createDynamicTableInstanceId,
+  DYNAMIC_TABLE_TEMPLATES,
+  type DynamicTableTemplate,
+} from '../data/dynamicTableTemplates';
 import { JOURNAL_QUESTIONS } from '../data/journalQuestions';
 import { ALL_TABLE_UNITS } from '../data/tableUnits';
 import type {
@@ -193,6 +198,20 @@ export const TopicsView: React.FC<Props> = ({
     });
   }, [tableSectionFilter, tableSizeFilter]);
 
+  const sectionDynamicTables = useMemo(() => {
+    if (effectiveFormat === 'full' || effectiveFormat === 'journal') {
+      return [] as DynamicTableTemplate[];
+    }
+    return DYNAMIC_TABLE_TEMPLATES.filter((t) => t.section === activeSection);
+  }, [activeSection, effectiveFormat]);
+
+  const filteredDynamicTables = useMemo(() => {
+    if (tableSizeFilter === 'full') return [] as DynamicTableTemplate[];
+    return DYNAMIC_TABLE_TEMPLATES.filter(
+      (t) => tableSectionFilter === 'all' || t.section === tableSectionFilter
+    );
+  }, [tableSectionFilter, tableSizeFilter]);
+
   const handleSelectSection = (sec: SectionType) => {
     setActiveSection(sec);
     setFormatFilter('all');
@@ -237,6 +256,42 @@ export const TopicsView: React.FC<Props> = ({
             {stat
               ? `直近${stat.lastIsCorrect ? '正解' : '不正解'}（${stat.correct}/${stat.total}回）`
               : '未演習'}
+          </p>
+        </div>
+        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+      </button>
+    );
+  };
+
+  const renderDynamicTableRow = (tpl: DynamicTableTemplate) => {
+    const sectionCfg = EXAM_SECTIONS[tpl.section];
+    return (
+      <button
+        key={tpl.id}
+        type="button"
+        onClick={() =>
+          onStartQueue(`${sectionCfg.label}：${tpl.title}`, 'topic', [
+            { section: tpl.section, id: createDynamicTableInstanceId(tpl.id) },
+          ])
+        }
+        className="w-full px-4 py-3.5 text-left hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 min-h-[64px]"
+      >
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-bold bg-teal-100 text-teal-900">
+              <Shuffle className="w-3 h-3" />
+              数値ランダム
+            </span>
+            <span className="font-mono font-semibold text-slate-700">
+              {sectionCfg.shortLabel} · 10点 · 3空欄
+            </span>
+            <span className="text-slate-500">
+              {tpl.category} · {getDifficultyLabel(tpl.difficulty)}
+            </span>
+          </div>
+          <p className="text-sm font-medium text-slate-900 truncate">{tpl.title}</p>
+          <p className="text-[11px] text-slate-500 truncate">
+            {tpl.topic} · 開くたびに数値が自動生成されます
           </p>
         </div>
         <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -454,6 +509,18 @@ export const TopicsView: React.FC<Props> = ({
             </div>
           )}
 
+          {/* Dynamic randomized calculation table templates inside matching section */}
+          {sectionDynamicTables.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold text-slate-700 px-1">
+                数値ランダム計算（繰り返し練習：{sectionDynamicTables.length}種）
+              </h3>
+              <div className="rounded-2xl border border-teal-200/80 bg-white divide-y divide-slate-100">
+                {sectionDynamicTables.map(renderDynamicTableRow)}
+              </div>
+            </div>
+          )}
+
           {/* Journal categories inside Q1 / Q4 */}
           {sectionJournalGroups.length > 0 && (
             <div className="space-y-2">
@@ -587,6 +654,17 @@ export const TopicsView: React.FC<Props> = ({
               </div>
             )}
           </div>
+
+          {filteredDynamicTables.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold text-slate-700 px-1">
+                数値ランダム計算（繰り返し練習：{filteredDynamicTables.length}種）
+              </h3>
+              <div className="rounded-2xl border border-teal-200/80 bg-white divide-y divide-slate-100">
+                {filteredDynamicTables.map(renderDynamicTableRow)}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
