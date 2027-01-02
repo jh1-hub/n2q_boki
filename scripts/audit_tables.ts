@@ -65,6 +65,8 @@ const FORBIDDEN_OUT_OF_SCOPE_TERMS = [
   '自己株式',
   '事業譲渡益',
   '事業譲渡損',
+  '利息法',
+  '初期直接費用',
 ] as const;
 
 const FORBIDDEN_ACCOUNT_NAMES = new Set<string>([
