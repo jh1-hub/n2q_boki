@@ -696,7 +696,7 @@ export const DYNAMIC_TABLE_TEMPLATES: DynamicTableTemplate[] = [
         notes: [
           `製品1個当たりの標準直接材料費：@${stdPrice.toLocaleString()}円/kg × ${unitKg}kg ＝ ${(stdPrice * unitKg).toLocaleString()}円。`,
           `当月生産量：${units}個（月初・月末仕掛品なし）。`,
-          `実際データ：実際消費量${actQty.toLocaleString()}kg、実際購入単価@${actPrice.toLocaleString()}円/kg（実際発生額${actTotal.toLocaleString()}円）。`,
+          `実際データ：実際消費量${actQty.toLocaleString()}kg、実際単価@${actPrice.toLocaleString()}円/kg（実際発生額${actTotal.toLocaleString()}円）。`,
         ],
         columns: [
           { label: '差異項目', align: 'left' },

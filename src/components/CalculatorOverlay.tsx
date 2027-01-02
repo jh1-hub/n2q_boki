@@ -62,6 +62,7 @@ export const INITIAL_CALC_STATE: CalcState = {
   accumulator: null,
   pendingOp: null,
   resetOnNextDigit: false,
+  recalledValue: false,
   memory: 0,
   grandTotal: 0,
   expression: '',
@@ -101,38 +102,38 @@ export const CalculatorOverlay: React.FC<Props> = ({
     setState((prev) => {
       if (prev.display === 'Error' || prev.resetOnNextDigit) {
         if (d === '00' || d === '0') {
-          return { ...prev, display: '0', resetOnNextDigit: false };
+          return { ...prev, display: '0', resetOnNextDigit: false, recalledValue: false };
         }
-        return { ...prev, display: d, resetOnNextDigit: false };
+        return { ...prev, display: d, resetOnNextDigit: false, recalledValue: false };
       }
       if (prev.display.replace(/[^0-9]/g, '').length >= MAX_DIGITS) return prev;
       if (prev.display === '0') {
-        if (d === '0' || d === '00') return prev;
-        return { ...prev, display: d };
+        if (d === '0' || d === '00') return { ...prev, recalledValue: false };
+        return { ...prev, display: d, recalledValue: false };
       }
-      return { ...prev, display: prev.display + d };
+      return { ...prev, display: prev.display + d, recalledValue: false };
     });
   };
 
   const pushDecimal = () => {
     setState((prev) => {
       if (prev.display === 'Error' || prev.resetOnNextDigit) {
-        return { ...prev, display: '0.', resetOnNextDigit: false };
+        return { ...prev, display: '0.', resetOnNextDigit: false, recalledValue: false };
       }
       if (prev.display.includes('.')) return prev;
-      return { ...prev, display: prev.display + '.' };
+      return { ...prev, display: prev.display + '.', recalledValue: false };
     });
   };
 
   const handleBackspace = () => {
     setState((prev) => {
       if (prev.display === 'Error' || prev.resetOnNextDigit) {
-        return { ...prev, display: '0', resetOnNextDigit: false };
+        return { ...prev, display: '0', resetOnNextDigit: false, recalledValue: false };
       }
       if (prev.display.length <= 1 || (prev.display.length === 2 && prev.display.startsWith('-'))) {
-        return { ...prev, display: '0' };
+        return { ...prev, display: '0', recalledValue: false };
       }
-      return { ...prev, display: prev.display.slice(0, -1) };
+      return { ...prev, display: prev.display.slice(0, -1), recalledValue: false };
     });
   };
 
@@ -149,6 +150,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
       ...prev,
       display: '0',
       resetOnNextDigit: false,
+      recalledValue: false,
     }));
   };
 
@@ -164,7 +166,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
   const handleOp = (op: '+' | '-' | '×' | '÷') => {
     setState((prev) => {
       const current = prev.display === 'Error' ? 0 : Number(prev.display);
-      if (prev.accumulator !== null && prev.pendingOp && !prev.resetOnNextDigit) {
+      if (prev.accumulator !== null && prev.pendingOp && (!prev.resetOnNextDigit || prev.recalledValue)) {
         const res = evaluateOp(prev.accumulator, current, prev.pendingOp);
         if (res === null) {
           return {
@@ -173,6 +175,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
             accumulator: null,
             pendingOp: null,
             resetOnNextDigit: true,
+            recalledValue: false,
             expression: '0で割ることはできません',
           };
         }
@@ -182,6 +185,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
           accumulator: res,
           pendingOp: op,
           resetOnNextDigit: true,
+          recalledValue: false,
           expression: `${formatDisplay(String(res))} ${op}`,
         };
       }
@@ -190,6 +194,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
         accumulator: current,
         pendingOp: op,
         resetOnNextDigit: true,
+        recalledValue: false,
         expression: `${formatDisplay(String(current))} ${op}`,
       };
     });
@@ -207,6 +212,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
           accumulator: null,
           pendingOp: null,
           resetOnNextDigit: true,
+          recalledValue: false,
           expression: '0で割ることはできません',
         };
       }
@@ -216,6 +222,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
         accumulator: null,
         pendingOp: null,
         resetOnNextDigit: true,
+        recalledValue: false,
         grandTotal: roundCalc((prev.grandTotal ?? 0) + res),
         expression: `${formatDisplay(String(prev.accumulator))} ${prev.pendingOp} ${formatDisplay(String(current))} =`,
       };
@@ -248,6 +255,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
             accumulator: null,
             pendingOp: null,
             resetOnNextDigit: true,
+            recalledValue: false,
             expression: '0で割ることはできません',
           };
         }
@@ -257,6 +265,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
           accumulator: null,
           pendingOp: null,
           resetOnNextDigit: true,
+          recalledValue: false,
           grandTotal: roundCalc((prev.grandTotal ?? 0) + res),
           expression: `${formatDisplay(String(a))} ${prev.pendingOp} ${formatDisplay(String(current))}% =`,
         };
@@ -267,6 +276,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
         ...prev,
         display: String(res),
         resetOnNextDigit: true,
+        recalledValue: false,
         expression: `${formatDisplay(String(current))}% =`,
       };
     });
@@ -281,6 +291,7 @@ export const CalculatorOverlay: React.FC<Props> = ({
           ...prev,
           display: String(roundCalc(prev.memory)),
           resetOnNextDigit: true,
+          recalledValue: true,
         };
       }
       if (kind === 'M+') {
@@ -288,12 +299,14 @@ export const CalculatorOverlay: React.FC<Props> = ({
           ...prev,
           memory: roundCalc(prev.memory + current),
           resetOnNextDigit: true,
+          recalledValue: false,
         };
       }
       return {
         ...prev,
         memory: roundCalc(prev.memory - current),
         resetOnNextDigit: true,
+        recalledValue: false,
       };
     });
   };
@@ -304,10 +317,12 @@ export const CalculatorOverlay: React.FC<Props> = ({
       return {
         ...prev,
         display: String(gt),
-        accumulator: null,
-        pendingOp: null,
         resetOnNextDigit: true,
-        expression: 'GT',
+        recalledValue: true,
+        expression:
+          prev.accumulator !== null && prev.pendingOp
+            ? `${formatDisplay(String(prev.accumulator))} ${prev.pendingOp} GT`
+            : 'GT',
       };
     });
   };

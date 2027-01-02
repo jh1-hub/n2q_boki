@@ -65,6 +65,7 @@ const INITIAL_CALC_STATE: CalcState = {
   accumulator: null,
   pendingOp: null,
   resetOnNextDigit: false,
+  recalledValue: false,
   memory: 0,
   grandTotal: 0,
   expression: '',

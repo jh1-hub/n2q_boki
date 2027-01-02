@@ -235,6 +235,7 @@ export interface CalcState {
   accumulator: number | null;
   pendingOp: '+' | '-' | '×' | '÷' | null;
   resetOnNextDigit: boolean;
+  recalledValue: boolean;
   memory: number;
   grandTotal: number;
   expression: string;
