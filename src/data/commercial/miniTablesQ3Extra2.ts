@@ -59,7 +59,7 @@ export const COMMERCIAL_Q3_MINI_TABLES_EXTRA2: TableUnit[] = [
     notes: [
       '外貨建売掛金：4,000ドル（取引日レート1ドル＝150円）。',
       '外貨建買掛金：3,000ドル（取引日レート1ドル＝148円）。',
-      '外貨預金：2,000ドル（預入日レート1ドル＝140円）。',
+      '外貨建前受金：2,000ドル（受取時レート1ドル＝140円、決算時に換算しない）。',
     ],
     columns: [
       { label: '項目', align: 'left' },
@@ -73,13 +73,13 @@ export const COMMERCIAL_Q3_MINI_TABLES_EXTRA2: TableUnit[] = [
     blanks: [
       { id: 'b1', label: 'A（売掛金）', prompt: '換算後の売掛金（円）', inputType: 'number', answer: 584000, unit: '円', points: 3, explanation: '4,000ドル × 146円 ＝ 584,000円。' },
       { id: 'b2', label: 'B（買掛金）', prompt: '換算後の買掛金（円）', inputType: 'number', answer: 438000, unit: '円', points: 3, explanation: '3,000ドル × 146円 ＝ 438,000円。' },
-      { id: 'b3', label: 'C（純額為替差損益）', prompt: '純額の為替差損益（円）', inputType: 'number', answer: 2000, unit: '円', points: 4, explanation: '売掛金 −16,000円 ＋ 買掛金 ＋6,000円 ＋ 外貨預金 ＋12,000円 ＝ ＋2,000円（為替差益）。' },
+      { id: 'b3', label: 'C（純額為替差損益）', prompt: '純額の為替差損益（円）', inputType: 'number', answer: -10000, unit: '円', points: 4, explanation: '売掛金 −16,000円 ＋ 買掛金 ＋6,000円 ＋ 外貨建前受金 0円（換算しない） ＝ −10,000円（為替差損）。' },
     ],
-    summary: '外貨建の金銭債権債務と外貨預金はすべて決算日レートで換算し、損益を相殺して純額を求めます。',
+    summary: '外貨建の売掛金・買掛金は決算日レートで換算しますが、前受金は将来の引渡義務（非貨幣項目）のため換算せず為替差損益は生じません。',
     explanationSteps: [
       '売掛金：4,000 × (146 − 150) ＝ −16,000円（為替差損）。',
       '買掛金：3,000 × (148 − 146) ＝ ＋6,000円（為替差益）。',
-      '外貨預金：2,000 × (146 − 140) ＝ ＋12,000円（為替差益）。合計＋2,000円。',
+      '外貨建前受金：決算時に換算しないため為替差損益0円。合計：−16,000 ＋ 6,000 ＝ −10,000円（為替差損）。',
     ],
     totalPoints: 10,
   },

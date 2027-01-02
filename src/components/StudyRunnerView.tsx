@@ -225,7 +225,9 @@ interface Props {
   onSaveDailyDraft?: (draft: DailyJournalDraft | null) => void;
   existingStudyDraft?: StudySessionDraft | null;
   onSaveStudyDraft?: (draft: StudySessionDraft | null) => void;
-  onRegisterExitGuard?: (fn: ((proceed: () => void) => void) | null) => void;
+  onRegisterExitGuard?: (
+    fn: ((proceed: () => void, source?: 'button' | 'nav') => void) | null
+  ) => void;
   onStartNewDaily?: (excludeIds?: string[]) => void;
   quickCorrectCount?: number;
   onResetQuickCounter?: () => void;
@@ -283,6 +285,7 @@ export const StudyRunnerView: React.FC<Props> = ({
   const [awardedCardId, setAwardedCardId] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
   const [showSavePrompt, setShowSavePrompt] = useState(false);
+  const [showAutoSavedLeavePrompt, setShowAutoSavedLeavePrompt] = useState(false);
   const [blankWarning, setBlankWarning] = useState<string[] | null>(null);
   const pendingExitActionRef = useRef<(() => void) | null>(null);
   const [expandedReviewMap, setExpandedReviewMap] = useState<Record<string, boolean>>({});
@@ -313,18 +316,18 @@ export const StudyRunnerView: React.FC<Props> = ({
     });
   };
 
-  const persistQuickProgress = (
+  const persistStudyProgress = (
     nextIndex: number,
     nextJournalAnswers: Record<string, JournalUserAnswer>,
     nextTableAnswers: Record<string, TableUserAnswer>,
     nextGradedMap: Record<string, boolean>,
     nextResults: { id: string; isCorrect: boolean; earned: number; max: number }[]
   ) => {
-    if (session.mode !== 'quick' || !onSaveStudyDraft) return;
+    if (session.mode === 'today' || !onSaveStudyDraft) return;
     onSaveStudyDraft({
       sessionKey: session.sessionKey,
       title: session.title,
-      mode: 'quick',
+      mode: session.mode,
       queue: session.queue,
       index: nextIndex,
       journalAnswers: nextJournalAnswers,
@@ -358,9 +361,22 @@ export const StudyRunnerView: React.FC<Props> = ({
     );
   }, [isDaily, finished, index, gradedMap, journalAnswers, tableAnswers]);
 
-  const exitGuardRef = useRef<(proceed: () => void) => void>(() => {});
-  exitGuardRef.current = (proceed: () => void) => {
-    if (isDaily || isQuick || finished || !hasNonDailyProgress || !onSaveStudyDraft) {
+  const exitGuardRef = useRef<(proceed: () => void, source?: 'button' | 'nav') => void>(() => {});
+  exitGuardRef.current = (proceed: () => void, source: 'button' | 'nav' = 'button') => {
+    if (finished || showGacha) {
+      proceed();
+      return;
+    }
+    if (isDaily || isQuick) {
+      if (source === 'nav') {
+        pendingExitActionRef.current = proceed;
+        setShowAutoSavedLeavePrompt(true);
+        return;
+      }
+      proceed();
+      return;
+    }
+    if (!hasNonDailyProgress || !onSaveStudyDraft) {
       proceed();
       return;
     }
@@ -370,13 +386,13 @@ export const StudyRunnerView: React.FC<Props> = ({
 
   useEffect(() => {
     if (!onRegisterExitGuard) return;
-    if (isDaily || isQuick || finished) {
+    if (finished || showGacha) {
       onRegisterExitGuard(null);
       return;
     }
-    onRegisterExitGuard((proceed) => exitGuardRef.current(proceed));
+    onRegisterExitGuard((proceed, source) => exitGuardRef.current(proceed, source));
     return () => onRegisterExitGuard(null);
-  }, [onRegisterExitGuard, isDaily, isQuick, finished]);
+  }, [onRegisterExitGuard, finished, showGacha]);
 
   const handleConfirmSaveAndExit = () => {
     if (!isDaily && session.mode !== 'today' && onSaveStudyDraft) {
@@ -401,6 +417,13 @@ export const StudyRunnerView: React.FC<Props> = ({
   };
 
   const handleDiscardAndExit = () => {
+    if (
+      !isDaily &&
+      onSaveStudyDraft &&
+      existingStudyDraft?.sessionKey === session.sessionKey
+    ) {
+      onSaveStudyDraft(null);
+    }
     setShowSavePrompt(false);
     const proceed = pendingExitActionRef.current;
     pendingExitActionRef.current = null;
@@ -410,7 +433,16 @@ export const StudyRunnerView: React.FC<Props> = ({
 
   const handleCancelExit = () => {
     setShowSavePrompt(false);
+    setShowAutoSavedLeavePrompt(false);
     pendingExitActionRef.current = null;
+  };
+
+  const handleConfirmAutoSavedLeave = () => {
+    setShowAutoSavedLeavePrompt(false);
+    const proceed = pendingExitActionRef.current;
+    pendingExitActionRef.current = null;
+    if (proceed) proceed();
+    else onExit();
   };
 
   const currentJournal: JournalQuestion | undefined = useMemo(
@@ -860,7 +892,7 @@ export const StudyRunnerView: React.FC<Props> = ({
     setGradedMap(nextGradedMap);
     setShowDetail(false);
     persistDailyProgress(index, journalAnswers, nextGradedMap, nextResults);
-    persistQuickProgress(index, journalAnswers, tableAnswers, nextGradedMap, nextResults);
+    persistStudyProgress(index, journalAnswers, tableAnswers, nextGradedMap, nextResults);
   };
 
   const handleGrade = () => {
@@ -898,7 +930,9 @@ export const StudyRunnerView: React.FC<Props> = ({
         onSaveDailyDraft(null);
       }
       if (
-        (session.mode === 'quick' || (session.mode !== 'today' && session.initialStudyDraft)) &&
+        (session.mode === 'quick' ||
+          existingStudyDraft?.sessionKey === session.sessionKey ||
+          (session.mode !== 'today' && session.initialStudyDraft)) &&
         onSaveStudyDraft
       ) {
         onSaveStudyDraft(null);
@@ -920,6 +954,7 @@ export const StudyRunnerView: React.FC<Props> = ({
       const nextIndex = index + 1;
       setIndex(nextIndex);
       persistDailyProgress(nextIndex, journalAnswers, gradedMap, results);
+      persistStudyProgress(nextIndex, journalAnswers, tableAnswers, gradedMap, results);
     }
   };
 
@@ -945,7 +980,7 @@ export const StudyRunnerView: React.FC<Props> = ({
   const isCorrect = jResult?.isCorrect ?? tResult?.isCorrect ?? false;
 
   return (
-    <div className="space-y-4 pb-24 fade-in-fast">
+    <div className="space-y-4 pb-36 fade-in-fast">
       {/* Header strip with font-size switcher */}
       <div className="flex items-center justify-between gap-2">
         <button
@@ -1051,7 +1086,7 @@ export const StudyRunnerView: React.FC<Props> = ({
                 const nextAnswers = { ...journalAnswers, [key]: next };
                 setJournalAnswers(nextAnswers);
                 persistDailyProgress(index, nextAnswers, gradedMap, results);
-                persistQuickProgress(index, nextAnswers, tableAnswers, gradedMap, results);
+                persistStudyProgress(index, nextAnswers, tableAnswers, gradedMap, results);
               }}
               mode="study"
               graded={isGraded}
@@ -1071,7 +1106,7 @@ export const StudyRunnerView: React.FC<Props> = ({
               onChange={(next) => {
                 const nextTableAnswers = { ...tableAnswers, [key]: next };
                 setTableAnswers(nextTableAnswers);
-                persistQuickProgress(index, journalAnswers, nextTableAnswers, gradedMap, results);
+                persistStudyProgress(index, journalAnswers, nextTableAnswers, gradedMap, results);
               }}
               mode="study"
               graded={isGraded}
@@ -1208,8 +1243,8 @@ export const StudyRunnerView: React.FC<Props> = ({
         )}
       </article>
 
-      {/* Bottom sticky primary action bar (flush above compact footer nav) */}
-      <div className="fixed bottom-[52px] left-0 right-0 z-30 bg-[#F8F6F9]/95 backdrop-blur-md border-t border-slate-200 px-3 py-2">
+      {/* Bottom sticky primary action bar (flush above compact footer nav incl. safe-area) */}
+      <div className="fixed bottom-[calc(52px+max(env(safe-area-inset-bottom),0.5rem))] left-0 right-0 z-30 bg-[#F8F6F9]/95 backdrop-blur-md border-t border-slate-200 px-3 py-2">
         <div className="max-w-5xl mx-auto flex items-center justify-end gap-2">
           {!isGraded ? (
             <button
@@ -1334,6 +1369,45 @@ export const StudyRunnerView: React.FC<Props> = ({
                 className="w-full min-h-[38px] rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
               >
                 学習を続ける
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Confirm Leave Modal for auto-saved modes (prevents accidental bottom-nav taps) */}
+      {showAutoSavedLeavePrompt && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[1px] p-3 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="autosaved-leave-dialog-title"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-xl p-5 space-y-4">
+            <div className="space-y-1.5">
+              <h2
+                id="autosaved-leave-dialog-title"
+                className="text-base font-bold text-slate-900"
+              >
+                解答を中断しますか？
+              </h2>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                「{session.title}」の入力・解答状況は自動保存されています。あとから続きを再開できます。
+              </p>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={handleCancelExit}
+                className="w-full min-h-[44px] rounded-xl bg-[#7C1D4F] text-white text-sm font-semibold hover:bg-plum-800 transition-colors"
+              >
+                学習を続ける
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmAutoSavedLeave}
+                className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors"
+              >
+                中断して移動する
               </button>
             </div>
           </div>

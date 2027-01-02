@@ -12,7 +12,6 @@ export const ACCOUNT_GROUPS: AccountGroup[] = [
       '普通預金',
       '当座預金',
       '定期預金',
-      '外貨預金',
       '電子記録債権',
       '売掛金',
       'クレジット売掛金',

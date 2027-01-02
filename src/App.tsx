@@ -60,6 +60,33 @@ import {
   isDeprecatedQuestionId,
 } from './utils/studyStats';
 
+const ACTIVE_ROUTE_KEY = 'boki2_active_route';
+type ActiveRouteMarker = 'home' | 'mock-exam' | 'study:daily' | 'study:draft';
+
+function readActiveRoute(): ActiveRouteMarker {
+  try {
+    const val = window.localStorage.getItem(ACTIVE_ROUTE_KEY);
+    if (val === 'mock-exam' || val === 'study:daily' || val === 'study:draft') {
+      return val;
+    }
+  } catch {
+    // Ignore storage access errors (private browsing / restricted iframe)
+  }
+  return 'home';
+}
+
+function writeActiveRoute(route: ActiveRouteMarker): void {
+  try {
+    if (route === 'home') {
+      window.localStorage.removeItem(ACTIVE_ROUTE_KEY);
+    } else {
+      window.localStorage.setItem(ACTIVE_ROUTE_KEY, route);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 const INITIAL_CALC_STATE: CalcState = {
   display: '0',
   accumulator: null,
@@ -122,7 +149,7 @@ export default function App() {
   const [pickerFilter, setPickerFilter] = useState<PickerFilterMode>('all');
   const [studyReturnView, setStudyReturnView] = useState<'home' | 'question-picker'>('home');
   const [examResult, setExamResult] = useState<ExamFinishPayload | null>(null);
-  const studyExitGuardRef = useRef<((proceed: () => void) => void) | null>(null);
+  const studyExitGuardRef = useRef<((proceed: () => void, source?: 'button' | 'nav') => void) | null>(null);
 
   // Persistent Calculator state (kept across open/close and views!)
   const [calcOpen, setCalcOpen] = useState(false);
@@ -143,6 +170,41 @@ export default function App() {
         setDailyDraft(data.dailyDraft);
         setStudyDraft(data.studyDraft);
         setCardCollection(data.cardCollection);
+
+        // Restore in-progress exam/study session after tab reload or OS memory eviction
+        const savedRoute = readActiveRoute();
+        if (savedRoute === 'mock-exam' && data.examDraft) {
+          setView('mock-exam');
+        } else if (
+          savedRoute === 'study:daily' &&
+          data.dailyDraft &&
+          data.dailyDraft.queue.length > 0
+        ) {
+          setStudySession({
+            sessionKey: data.dailyDraft.sessionKey,
+            title: data.dailyDraft.title,
+            mode: 'today',
+            queue: data.dailyDraft.queue,
+            initialDraft: data.dailyDraft,
+          });
+          setView('study');
+        } else if (
+          savedRoute === 'study:draft' &&
+          data.studyDraft &&
+          data.studyDraft.queue.length > 0
+        ) {
+          setStudySession({
+            sessionKey: data.studyDraft.sessionKey,
+            title: data.studyDraft.title,
+            mode: data.studyDraft.mode,
+            queue: data.studyDraft.queue,
+            initialStudyDraft: data.studyDraft,
+          });
+          setView('study');
+        } else if (savedRoute !== 'home') {
+          writeActiveRoute('home');
+        }
+
         setHydrated(true);
       })
       .catch(() => {
@@ -153,6 +215,29 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  // Keep active route marker synced so reloads return to the active question
+  useEffect(() => {
+    if (!hydrated) return;
+    if (view === 'mock-exam' && examDraft) {
+      writeActiveRoute('mock-exam');
+    } else if (
+      view === 'study' &&
+      studySession?.mode === 'today' &&
+      dailyDraft?.sessionKey === studySession.sessionKey
+    ) {
+      writeActiveRoute('study:daily');
+    } else if (
+      view === 'study' &&
+      studySession &&
+      studySession.mode !== 'today' &&
+      studyDraft?.sessionKey === studySession.sessionKey
+    ) {
+      writeActiveRoute('study:draft');
+    } else {
+      writeActiveRoute('home');
+    }
+  }, [hydrated, view, studySession, examDraft, dailyDraft, studyDraft]);
 
   const handleFocusAmount = useCallback((label: string, setter: (val: string) => void) => {
     calcTargetRef.current = { label, setter };
@@ -252,7 +337,7 @@ export default function App() {
   }, []);
 
   const handleRegisterStudyExitGuard = useCallback(
-    (fn: ((proceed: () => void) => void) | null) => {
+    (fn: ((proceed: () => void, source?: 'button' | 'nav') => void) | null) => {
       studyExitGuardRef.current = fn;
     },
     []
@@ -674,6 +759,7 @@ export default function App() {
 
   const handleResetAll = useCallback(async () => {
     await clearAllUserData();
+    writeActiveRoute('home');
     setAttempts([]);
     setReviewQueue([]);
     setMockExams([]);
@@ -699,8 +785,8 @@ export default function App() {
       setView(next);
       window.scrollTo({ top: 0 });
     };
-    if (view === 'study' && studySession && studySession.mode !== 'today' && studyExitGuardRef.current) {
-      studyExitGuardRef.current(perform);
+    if (view === 'study' && studySession && studyExitGuardRef.current) {
+      studyExitGuardRef.current(perform, 'nav');
       return;
     }
     perform();
@@ -768,7 +854,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F6F9] text-slate-900">
-      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-20">
+      <main className="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 sm:pt-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))]">
         {view === 'home' && (
           <>
             <AppUpdateBanner />

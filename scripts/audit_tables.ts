@@ -68,6 +68,7 @@ const FORBIDDEN_OUT_OF_SCOPE_TERMS = [
 ] as const;
 
 const FORBIDDEN_ACCOUNT_NAMES = new Set<string>([
+  '外貨預金',
   '外貨建売掛金',
   '外貨建買掛金',
   '事業譲渡益',
