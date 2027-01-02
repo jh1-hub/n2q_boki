@@ -67,6 +67,7 @@ const FORBIDDEN_OUT_OF_SCOPE_TERMS = [
   '事業譲渡損',
   '利息法',
   '初期直接費用',
+  '原価比例法',
 ] as const;
 
 const FORBIDDEN_ACCOUNT_NAMES = new Set<string>([
